@@ -2,6 +2,16 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-01: DIBS Stickers (stickers, reaction GIFs, Say it on the app)
+
+- New offline page `photo-mode/stickers.html`, linked as Stickers from photo mode and the movie maker. Dibs, Wacker, the pigeon and the Chicago critters as 2D cardboard cutouts: white die-cut, corrugated brown edge, brass brads and a hard paper shadow.
+- Sticker mode saves a transparent PNG (512, 618 or 1080 px) with a pose, emote, hat, scarf, held item, caption and speech bubble.
+- Reaction GIF mode has 16 looping moves. It saves a GIF (transparent for GIPHY stickers, or on a backdrop; no dithering) or an .mp4 / .webm video for TikTok and Reels (1080 by 1920 or square).
+- Say it on the app mode shows a character tapping the words of a typed phrase on a small cardboard VOICE board while the sentence builds up, saved as a GIF or video.
+- My pack keeps items on the device and exports a .zip with iMessage and WhatsApp sizes, a tray icon and a how-to.
+- Own GIF encoder and ZIP writer, no libraries. `photo-mode/tools/build-stickers-standalone.js` builds one self-contained HTML file.
+- Offline cache is now `dibs-photo-mode-v13`.
+
 ## 2026-11-28: Movie Maker easier phone editing and two of the same character
 
 - Simple mode on phones: the key list is hidden until you tap Keys in the play row (remembered on the device). A slim time bar under the play row still lets you drag through the shot.

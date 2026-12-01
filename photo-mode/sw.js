@@ -1,9 +1,18 @@
 /* DIBS Photo Mode: offline cache. Registered only when the page is served over http or https.
    Pages are fetched from the network first and the cache is the offline fallback. Bump CACHE whenever the FILES list changes. */
-var CACHE = 'dibs-photo-mode-v12';
+var CACHE = 'dibs-photo-mode-v13';
 var FILES = [
   './',
   'index.html',
+  'stickers.html',
+  'stickers.webmanifest',
+  'css/stickers.css',
+  'js/sk-render.js',
+  'js/sk-anim.js',
+  'js/sk-gif.js',
+  'js/sk-zip.js',
+  'js/sk-ui.js',
+  '../js/board-data.js',
   'movie.html',
   'manifest.webmanifest',
   'css/photo.css',
