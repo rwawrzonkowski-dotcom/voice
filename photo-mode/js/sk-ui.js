@@ -307,6 +307,21 @@
   window.addEventListener('resize', layoutStage);
   if (window.ResizeObserver) new ResizeObserver(layoutStage).observe($('stage').parentNode.parentNode);
 
+  /* ---------- saving a file ----------
+     Normally a plain download link. Inside a claude.ai artifact the viewer blocks those, so the
+     artifact's downloads capability is used when it is there. */
+  var dlApi = null;
+  try { if (window.claude && window.claude.use) window.claude.use('downloads').then(function (d) { dlApi = d || null; }, function () {}); } catch (e) {}
+  function saveFile(blob, filename) {
+    if (dlApi) {
+      return blob.arrayBuffer().then(function (buf) { return dlApi.save({ filename: filename, data: new Uint8Array(buf) }); })
+        .catch(function (e) { if (e && e.code !== 'declined') say('Could not save the file here: ' + (e.message || e.code || e), true); });
+    }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    return Promise.resolve();
+  }
+
   /* ---------- results ---------- */
   var cur = null;   // the thing just made: {blob, type, name, ext, w, h, kind, thumb, png618}
   function bytesText(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
@@ -329,6 +344,10 @@
     $('resultModal').hidden = false; $('resClose').focus();
   }
   $('resClose').addEventListener('click', function () { $('resultModal').hidden = true; });
+  $('resDownload').addEventListener('click', function (e) {
+    if (!dlApi || !cur) return;
+    e.preventDefault(); saveFile(cur.blob, cur.name + '.' + cur.ext);
+  });
   $('resShare').addEventListener('click', function () {
     var f = $('resShare')._file; if (!f || !navigator.share) return;
     navigator.share({ files: [f], title: 'DIBS sticker' }).catch(function () {});
@@ -534,8 +553,7 @@
       });
     }).then(function (zip) {
       SK.lastZip = zip;
-      var a = document.createElement('a'); a.href = URL.createObjectURL(zip); a.download = 'dibs-sticker-pack.zip'; document.body.appendChild(a); a.click();
-      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      saveFile(zip, 'dibs-sticker-pack.zip');
     }, function (e) { say('Could not make the zip: ' + (e && e.message || e), true); });
   });
 
