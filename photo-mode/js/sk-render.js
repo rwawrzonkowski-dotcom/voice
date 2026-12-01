@@ -87,7 +87,7 @@
     var def = DP.PUPPETS[sel.kind], ci = sel.color || 0;
     if (def.colors && ci >= def.colors.length) ci = 0;
     var svgs = def.make(ci);
-    var look = { sel: sel, kind: sel.kind, def: def, parts: {}, emote: null, hat: null, neck: null, hold: null };
+    var look = { sel: sel, kind: sel.kind, def: def, parts: {}, emote: null, hat: null, neck: null, hold: null, lid: lidColorFor(sel, def, svgs) };
     var jobs = def.parts.map(function (id) { return SK.cut(svgs[id], true).then(function (c) { look.parts[id] = c; }); });
     function opt(svg, square, key) { return SK.cut(svg, square).then(function (c) { look[key] = c; }, function () { look[key] = null; }); }
     if (sel.emote) { var ei = DP.emoteInfo(sel.emote); if (ei) jobs.push(opt(ei.svg, true, 'emote')); }
@@ -145,6 +145,111 @@
     ctx.translate(-pv[0], -pv[1]);
   }
 
+  /* ---------- the eye rig (2D stickers only) ----------
+     Each head's eyes are redrawn over the head art, inside the head's transform, so they follow the turn, the look and the flip.
+     Coordinates are the head part's 100 x 100 art. x,y = eye center, R = ring radius (the paper eye is a disc with an ink ring),
+     fill = the eye color, pr = pupil radius, pb = where the pupil rests, gl = glint [r, dx, dy], inner = which way the nose side is (+1 right, -1 left),
+     rest = how much of the eye the head's own brow already covers (Wacker), iris = a colored disc inside a dark socket (Sue). */
+  var EINK = '#3d3a4f', EPUP = '#211d2b';
+  function pairEyes(o) { var a = {}, b = {}, k; for (k in o) { a[k] = o[k]; b[k] = o[k]; } a.x = o.x; b.x = 100 - o.x; a.inner = 1; b.inner = -1; return [a, b]; }
+  var EYE_DEFS = {
+    dibs: { eyes: pairEyes({ x: 39.6, y: 30.7, R: 7.28, fill: '#f2903f', ring: 2, pr: 3.64, gl: [1.2, -1, -1.2] }) },
+    pigeon: null,
+    wacker: { eyes: [{ x: 39, y: 26, R: 9, fill: '#f2c230', ink: '#2a2350', ring: 2, pr: 4.8, pb: [-1.5, 1.5], gl: [1.6, -1.5, -1.5], inner: -1, rest: 0.39, restTilt: 6, lid: '#2f3850', noScale: true }] },
+    chance: { eyes: pairEyes({ x: 40, y: 23, R: 5.6, fill: '#f2c94c', ring: 2, pr: 2.8, gl: [1, -1, -1.2] }) },
+    hiram: { eyes: pairEyes({ x: 38, y: 38, R: 5.4, fill: '#7a4e2a', ring: 2, pr: 2.7, gl: [1, -1, -1.2] }) },
+    ivy: { eyes: [{ x: 38, y: 18, R: 3.6, fill: '#ffffff', ring: 1.2, pr: 2, pb: [-0.4, 0], gl: [0.8, -0.6, -0.8], inner: -1, lid: '#2f2b33' }] },
+    monty: { eyes: [{ x: 41, y: 37, R: 4.2, fill: '#59536f', ring: 2, pr: 2.1, gl: [1, -1, -1.2], inner: -1 }] },
+    sue: { eyes: [{ x: 40, y: 23, R: 8.6, fill: '#3d3a4f', ring: 1.6, iris: { r: 5.6, fill: '#f2903f', sw: 2 }, pr: 2.8, gl: [1, -1, -1.2], inner: -1, lid: '#efe4cc', noScale: true }] }
+  };
+  EYE_DEFS.pigeon = EYE_DEFS.dibs;
+  SK.EYE_DEFS = EYE_DEFS;
+  /* the color of the head around the eyes: the lid paper */
+  function lidColorFor(sel, def, svgs) {
+    var ci = sel.color || 0;
+    if (def.colors && ci >= def.colors.length) ci = 0;
+    if (sel.kind === 'dibs' || sel.kind === 'pigeon') return def.colors[ci].c[2];
+    var m = String(svgs.head || '').match(/class="body" fill="(#[0-9a-fA-F]{6})"/g);
+    if (m && m.length) return m[m.length - 1].match(/#[0-9a-fA-F]{6}/)[0];
+    return '#d9a46b';
+  }
+  function eyeCircle(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, 6.2832); }
+  function eyeHeart(c, x, y, s) {
+    c.beginPath(); c.moveTo(x, y + s * 0.95);
+    c.bezierCurveTo(x - s * 1.45, y - s * 0.05, x - s * 0.95, y - s * 1.1, x, y - s * 0.35);
+    c.bezierCurveTo(x + s * 0.95, y - s * 1.1, x + s * 1.45, y - s * 0.05, x, y + s * 0.95); c.closePath();
+  }
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  /* one eye. E = {open, topTilt, bottomLift, pupilDX, pupilDY, pupilScale, spin, shape}. flip = the head is mirrored on screen. */
+  function drawEye(ctx, d, E, lid, flip) {
+    var open0 = E.open === undefined ? 1 : E.open, K = (!d.noScale && open0 > 1.02 && (E.shape || 'normal') === 'normal') ? 1 + Math.min(0.3, open0 - 1) * 0.5 : 1;
+    var x = d.x, y = d.y, R = d.R * K, pr0 = d.pr * K, ink = d.ink || EINK, shape = E.shape || 'normal', lidC = d.lid || lid;
+    var open = E.open === undefined ? 1 : E.open, ca = clamp01(1 - open), D2 = Math.PI / 180;
+    var happy = shape === 'happy', cross = shape === 'x', shut = happy || cross;
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // the eye itself
+    ctx.fillStyle = d.fill; eyeCircle(ctx, x, y, R); ctx.fill();
+    var ir = R;
+    if (d.iris) { ir = d.iris.r; ctx.fillStyle = d.iris.fill; ctx.strokeStyle = ink; ctx.lineWidth = d.iris.sw; eyeCircle(ctx, x, y, ir); ctx.fill(); ctx.stroke(); }
+    if (!shut) {
+      var ps = E.pupilScale === undefined ? 1 : E.pupilScale, pr = pr0 * ps, pb = d.pb || [0, 0];
+      var mvr = Math.max(0.3, ir - pr0 * Math.min(1, ps + 0.2) - 0.7);
+      var dxs = (E.pupilDX || 0) * (flip ? -1 : 1), dys = E.pupilDY || 0, px, py;
+      if (E.spin !== null && E.spin !== undefined) {
+        var an = E.spin * 6.2832; px = x + Math.cos(an) * mvr * 0.95; py = y + Math.sin(an) * mvr * 0.95;
+      } else { px = x + pb[0] + dxs * mvr; py = y + pb[1] + dys * mvr; }
+      var vx = px - x, vy = py - y, vl = Math.sqrt(vx * vx + vy * vy), lim = Math.max(0.3, ir - pr - 0.5);
+      if (vl > lim) { px = x + vx / vl * lim; py = y + vy / vl * lim; }
+      if (shape === 'spiral') {
+        var rot = (E.spin || 0) * 6.2832, N = 40, k, a, rr;
+        ctx.strokeStyle = EPUP; ctx.lineWidth = Math.max(0.9, ir * 0.17); ctx.beginPath();
+        for (k = 0; k <= N; k++) { a = rot + k / N * 6.2832 * 2.3; rr = 0.12 * ir + k / N * ir * 0.78; if (k) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+        ctx.stroke();
+      } else if (shape === 'heart') {
+        eyeHeart(ctx, px, py + ir * 0.04, ir * 0.62 * Math.max(0.6, ps)); ctx.fillStyle = '#e6457a'; ctx.strokeStyle = EPUP; ctx.lineWidth = Math.max(0.8, ir * 0.12); ctx.fill(); ctx.stroke();
+      } else {
+        ctx.fillStyle = EPUP; eyeCircle(ctx, px, py, pr); ctx.fill();
+        if (d.gl && ps > 0.5) { ctx.fillStyle = '#ffffff'; eyeCircle(ctx, px + d.gl[1] * ps, py + d.gl[2] * ps, d.gl[0] * Math.max(0.7, ps)); ctx.fill(); }
+      }
+    }
+    // the lids: flat paper laid inside the ring
+    ctx.save();
+    eyeCircle(ctx, x, y, R - 0.1); ctx.clip();
+    var c0 = d.rest || 0, c, tilt = ((E.topTilt || 0) + (d.restTilt || 0) * (1 - ca)) * D2, inner = d.inner || 1;
+    if (shut) { ca = 1; open = 0; }
+    if (open >= 1) c = c0 * (1 - clamp01((open - 1) / 0.3)); else c = c0 + (0.62 - c0) * ca;
+    var lw = Math.max(0.9, R * 0.2), ext = R + 2, top = y - R - 3, bot = y + R + 3, ye, yl, yr, dep, cy1;
+    if (c > 0.015) {
+      ye = y - R + 2 * R * c; var tn = Math.tan(Math.max(-1.2, Math.min(1.2, tilt)));
+      yl = ye + (-1 * inner) * ext * tn; yr = ye + (1 * inner) * ext * tn;     // left end is the inner end when inner is -1
+      dep = R * 0.25 * ca; cy1 = (yl + yr) / 2 + 2 * dep;
+      ctx.fillStyle = lidC; ctx.beginPath(); ctx.moveTo(x - ext, top); ctx.lineTo(x - ext, yl); ctx.quadraticCurveTo(x, cy1, x + ext, yr); ctx.lineTo(x + ext, top); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - ext, yl); ctx.quadraticCurveTo(x, cy1, x + ext, yr); ctx.stroke();
+    }
+    var bl = clamp01(E.bottomLift || 0) * 0.42, b = bl * (1 - ca) + 0.38 * ca;
+    if (b > 0.01) {
+      ye = y + R - 2 * R * b; dep = R * 0.25 * (-1 + 2 * ca); cy1 = ye + 2 * dep;
+      ctx.fillStyle = lidC; ctx.beginPath(); ctx.moveTo(x - ext, bot); ctx.lineTo(x - ext, ye); ctx.quadraticCurveTo(x, cy1, x + ext, ye); ctx.lineTo(x + ext, bot); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - ext, ye); ctx.quadraticCurveTo(x, cy1, x + ext, ye); ctx.stroke();
+    }
+    if (shut) {
+      ctx.fillStyle = lidC; eyeCircle(ctx, x, y, R + 1); ctx.fill();
+      ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.6, R * 0.3);
+      if (happy) { ctx.beginPath(); ctx.moveTo(x - R * 0.62, y + R * 0.32); ctx.quadraticCurveTo(x, y - R * 0.95, x + R * 0.62, y + R * 0.32); ctx.stroke(); }
+      else { var q = R * 0.38; ctx.lineWidth = Math.max(1.4, R * 0.24); ctx.beginPath(); ctx.moveTo(x - q, y - q); ctx.lineTo(x + q, y + q); ctx.moveTo(x + q, y - q); ctx.lineTo(x - q, y + q); ctx.stroke(); }
+    }
+    ctx.restore();
+    if (d.ring) { ctx.strokeStyle = ink; ctx.lineWidth = d.ring; eyeCircle(ctx, x, y, R); ctx.stroke(); }
+    ctx.restore();
+  }
+  function drawEyes(ctx, look, E, flip) {
+    var set = EYE_DEFS[look.kind];
+    if (!set || !E) return;
+    set.eyes.forEach(function (d) { drawEye(ctx, d, E, look.lid, flip); });
+  }
+  SK.drawEyes = drawEyes;
+
   function brad(ctx, x, y, r) {
     ctx.fillStyle = 'rgba(42,35,80,0.35)'; ctx.beginPath(); ctx.arc(x + r * 0.35, y + r * 0.35, r, 0, 6.2832); ctx.fill();
     ctx.fillStyle = '#d9a83a'; ctx.strokeStyle = '#7a5a14'; ctx.lineWidth = r * 0.28;
@@ -178,6 +283,7 @@
       ctx.save();
       partXform(ctx, id, def, pose, id === 'head' ? 0 : order++);
       drawCut(ctx, look.parts[id], 50, 50, 100, 100, o);
+      if (id === 'head' && !back && sc.eyes) SK.drawEyes(ctx, look, sc.eyes, !!def.side && pose.look > 0);
       ctx.restore();
     }
     if (!back) {

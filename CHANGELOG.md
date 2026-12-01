@@ -2,6 +2,15 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-01: DIBS Stickers get eyes that move
+
+- New 2D eye rig in the sticker renderer only (photo mode and the movie maker are unchanged). Every character's eyes are redrawn over the head, inside its transform, with flat paper eyelids (top lid with a tilt, bottom lid, thin ink edge, no gradients), pupils that follow the look, heart pupils, spiral pupils, happy ^ ^ arcs and wide eyes.
+- Natural blinks (three pictures) at a fixed place in each move's loop so GIFs stay seamless; stills are never mid blink. Mad squints with angled lids, Sad droops with pupils down, Sleepy half closes slowly and snaps open, Love has heart pupils, Laugh, Hop for joy and Celebrate close to happy arcs on the beats, Thank you shuts the eyes in the bow, Spin blinks when edge-on.
+- Two new moves: Confused (pupils orbit, question mark) and Surprised (wide eyes, small pupils, exclaim). 18 moves in all.
+- Extras panel has an Eyes choice (Auto, Open, Happy, Squint, Sad, Sleepy, Wide, Hearts, Spiral, Look up, Look left, Look right). Auto follows the emote or the move.
+- Say it on the app blinks, looks up at the tile being tapped and ends with happy eyes.
+- Cache bumped to v14.
+
 ## 2026-12-01: DIBS Stickers (stickers, reaction GIFs, Say it on the app)
 
 - New offline page `photo-mode/stickers.html`, linked as Stickers from photo mode and the movie maker. Dibs, Wacker, the pigeon and the Chicago critters as 2D cardboard cutouts: white die-cut, corrugated brown edge, brass brads and a hard paper shadow.

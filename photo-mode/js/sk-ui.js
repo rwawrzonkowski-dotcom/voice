@@ -13,7 +13,7 @@
   var DEFAULTS = {
     mode: 'sticker', panel: 'who', kind: 'dibs', color: 0,
     pose: 'wave', fine: null, fineOpen: false, move: 'wave',
-    emote: '', hat: '', neck: '', hold: '', holdFind: '', holdOpen: false,
+    emote: '', eyes: 'auto', hat: '', neck: '', hold: '', holdFind: '', holdOpen: false,
     caption: '', bubbleOn: false, bubbleText: 'Hello!',
     phrase: 'I want more juice', board: 'small', say: true,
     outline: 'thick', edge: 'cardboard', shadow: true,
@@ -95,10 +95,10 @@
     if (!look) return false;
     var st = styleFor(ov), m = S.mode, ctx = cv.getContext('2d');
     if (m === 'sticker') {
-      var pv = poseValues(), sc = SK.stillScene(pv, S.emote);
+      var pv = poseValues(), sc = SK.stillScene(pv, S.emote, S.eyes);
       SK.drawReactionFrame(cv, W, H, look, sc, st, { still: true, caption: S.caption || '', bubble: S.bubbleOn ? S.bubbleText : '', lift: pv.hop * 32, emote: !!S.emote });
     } else if (m === 'reaction') {
-      var mv = SK.moveInfo(S.move), sc2 = SK.frameAt(S.move, t, S.emote);
+      var mv = SK.moveInfo(S.move), sc2 = SK.frameAt(S.move, t, S.emote, S.eyes);
       SK.drawReactionFrame(cv, W, H, look, sc2, st, { caption: S.caption || '', bubble: S.bubbleOn ? S.bubbleText : '', lift: mv.lift, emote: !!(S.emote || mv.emote) });
     } else {
       if (!model || !modelReady) return false;
@@ -176,6 +176,7 @@
       h += '<p class="help">Each move is about 1 to 2 seconds and loops. The poses step 12 times a second, like paper puppets.</p>';
     } else if (p === 'extras') {
       h += '<h3>Emote above the head</h3><div class="row">' + thumbChip('emote', '', 'None', !S.emote, '') + DP.EMOTES.map(function (e) { return thumbChip('emote', e.id, e.name, S.emote === e.id, e.svg); }).join('') + '</div>';
+      h += '<h3>Eyes</h3>' + chipsFor('eyes', SK.EYE_CHOICES, S.eyes) + '<p class="help">Auto picks eyes to match the emote' + (m === 'reaction' ? ' or the move' : '') + '. The others stay the same all the way through.</p>';
       h += '<h3>Hat</h3><div class="row">' + chip('hat', '', 'None', !S.hat) + DP.COSTUMES.filter(function (c) { return c.slot === 'head'; }).map(function (c) { return chip('hat', c.id, c.name, S.hat === c.id); }).join('') + '</div>';
       h += '<h3>Around the neck</h3><div class="row">' + chip('neck', '', 'None', !S.neck) + DP.COSTUMES.filter(function (c) { return c.slot === 'neck'; }).map(function (c) { return chip('neck', c.id, c.name, S.neck === c.id); }).join('') + '</div>';
       h += '<h3>Holding</h3><div class="row">' + chip('hold', '', 'Nothing', !S.hold) + HOLD_COSTUMES.map(function (id) { var c = DP.costumeInfo(id); return chip('hold', 'costume:' + id, c.name, S.hold === 'costume:' + id); }).join('') +
