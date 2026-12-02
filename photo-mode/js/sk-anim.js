@@ -198,8 +198,10 @@
   SK.stillLoop = function (pose, userEmote) { var o = [], i; for (i = 0; i < SK.STILL_FRAMES; i += 6) o.push(SK.stillScene(pose, userEmote, 'open', i)); o.push(SK.stillScene(pose, userEmote, 'open')); return o; };
   SK.moveLoop = function (moveId, userEmote) { var n = SK.moveFrames(moveId), o = [], i; for (i = 0; i < n; i++) o.push(SK.frameAt(moveId, i / FPS + 0.001, userEmote, 'open')); return o; };
 
-  /* ---------- the phrase ---------- */
-  var FILLERS = ['you', 'stop', 'help', 'go', 'eat', 'drink', 'good', 'finished', 'yes', 'no', 'all', 'like', 'get', 'look'];
+  /* ---------- the phrase ----------
+     ex = {picked: [word, ...], custom: [word, ...]} comes from the page: the words added from the picker and the typed word tiles.
+     A word = {key, label, type, sym, board, img, custom}. */
+  var FILLERS = ['you', 'stop', 'help', 'go', 'eat', 'drink', 'good', 'finished', 'yes', 'no', 'all', 'like', 'get', 'look', 'what', 'where', 'it', 'that', 'some', 'do'];
   var boardIdx = null;
   function boardMap() {
     if (boardIdx) return boardIdx;
@@ -214,45 +216,88 @@
     if (A.symbols[k]) return k;
     return null;
   }
-  /* returns [{raw, board: row or -1, sym, type, label}] */
-  SK.parsePhrase = function (text) {
-    var bm = boardMap(), B = window.VOICE_BOARD || [];
-    var words = String(text || '').toLowerCase().replace(/[^a-z0-9'\s-]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 14);
-    return words.map(function (w) {
-      var bi = (w in bm) ? bm[w] : -1;
-      if (bi >= 0) { var r = B[bi]; return { raw: w, board: bi, label: r[0], type: r[2], sym: symbolFor(r[0], r[4]), matched: true }; }
-      var sym = symbolFor(w, '');
-      return { raw: w, board: -1, label: w, type: 'category', sym: sym, matched: !!sym, symbolOnly: !!sym };
-    });
+  function norm(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9'\s-]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  /* every word the picker offers: the 45 board words, then the app symbols that are not already a board word. custom = the typed word tiles. */
+  SK.wordCatalog = function () {
+    var B = window.VOICE_BOARD || [], out = [], seenSym = {};
+    B.forEach(function (r, bi) { var sym = symbolFor(r[0], r[4]); if (sym) seenSym[sym] = 1; out.push({ key: 'b:' + bi, label: r[0], type: r[2], sym: sym, board: bi }); });
+    Object.keys(A.symbols).sort().forEach(function (n) { if (!seenSym[n]) out.push({ key: 's:' + n, label: n.replace(/-/g, ' '), type: 'category', sym: n, board: -1 }); });
+    return out;
   };
-  /* tiles for the board and the order the words are tapped. size: 'small' (12 tiles) or 'full' (the whole board) */
-  SK.buildPhrase = function (text, size) {
-    var B = window.VOICE_BOARD || [], words = SK.parsePhrase(text), tiles = [], i;
-    var keyOf = {}, extra = [], onBoard = {};
-    words.forEach(function (w) { if (w.board >= 0) onBoard[w.board] = true; else if (!(w.raw in keyOf)) { keyOf[w.raw] = -1; extra.push(w); } });
-    var uniq = Object.keys(onBoard).length + extra.length;
-    var full = size === 'full' || uniq > 12;
-    if (full) {
-      B.forEach(function (r, bi) { tiles.push({ label: r[0], type: r[2], sym: symbolFor(r[0], r[4]), board: bi }); });
-    } else {
-      var picks = Object.keys(onBoard).map(Number);
-      for (i = 0; i < FILLERS.length && picks.length + extra.length < 12; i++) {
-        var fi = boardMap()[FILLERS[i]];
-        if (fi !== undefined && !onBoard[fi]) { onBoard[fi] = true; picks.push(fi); }
+  SK.wordByKey = function (key, custom) {
+    var k = String(key), i;
+    if (k.indexOf('b:') === 0) { var r = (window.VOICE_BOARD || [])[parseInt(k.slice(2), 10)]; return r ? { key: k, label: r[0], type: r[2], sym: symbolFor(r[0], r[4]), board: parseInt(k.slice(2), 10) } : null; }
+    if (k.indexOf('s:') === 0) { var n = k.slice(2); return A.symbols[n] ? { key: k, label: n.replace(/-/g, ' '), type: 'category', sym: n, board: -1 } : null; }
+    if (k.indexOf('c:') === 0) { for (i = 0; i < (custom || []).length; i++) if ('c:' + custom[i].id === k) return { key: k, label: custom[i].label, type: custom[i].type || 'category', sym: null, board: -1, img: custom[i].img || '', custom: custom[i].id }; }
+    return null;
+  };
+  function customWord(c) { return { key: 'c:' + c.id, label: c.label, type: c.type || 'category', sym: null, board: -1, img: c.img || '', custom: c.id }; }
+  /* returns [{raw, board: row or -1, sym, type, label, custom, img, matched}]. Words that make up a name of two or three words (living room) stay together. */
+  SK.parsePhrase = function (text, ex) {
+    var bm = boardMap(), B = window.VOICE_BOARD || [], cust = (ex && ex.custom) || [], words = norm(text).split(' ').filter(Boolean).slice(0, 24), out = [], i = 0, n, k;
+    function custAt(str) { for (var q = 0; q < cust.length; q++) if (norm(cust[q].label) === str) return cust[q]; return null; }
+    while (i < words.length && out.length < 14) {
+      var hit = null;
+      for (n = Math.min(3, words.length - i); n >= 1 && !hit; n--) {
+        var seg = words.slice(i, i + n).join(' '), c = custAt(seg), hy = seg.replace(/ /g, '-');
+        if (c) hit = { n: n, w: { raw: seg, board: -1, label: c.label, type: c.type || 'category', sym: null, img: c.img || '', custom: c.id, matched: true } };
+        else if (n === 1 && (seg in bm)) { var bi = bm[seg], r = B[bi]; hit = { n: 1, w: { raw: seg, board: bi, label: r[0], type: r[2], sym: symbolFor(r[0], r[4]), matched: true } }; }
+        else if (A.symbols[hy]) hit = { n: n, w: { raw: seg, board: -1, label: seg, type: 'category', sym: hy, matched: true, symbolOnly: true } };
       }
-      picks.sort(function (a, b) { return a - b; });
-      picks.forEach(function (bi) { var r = B[bi]; tiles.push({ label: r[0], type: r[2], sym: symbolFor(r[0], r[4]), board: bi }); });
+      if (!hit) hit = { n: 1, w: { raw: words[i], board: -1, label: words[i], type: 'category', sym: null, matched: false } };
+      out.push(hit.w); i += hit.n;
     }
-    extra.forEach(function (w) { tiles.push({ label: w.raw, type: 'category', sym: w.sym, board: -1 }); });
-    var seq = words.map(function (w) {
-      for (var j = 0; j < tiles.length; j++) if (w.board >= 0 ? tiles[j].board === w.board : (tiles[j].board < 0 && tiles[j].label === w.raw)) return j;
-      return 0;
-    });
-    return { words: words, tiles: tiles, seq: seq, full: full, unmatched: words.filter(function (w) { return !w.matched; }).map(function (w) { return w.raw; }), text: String(text || '').trim() };
+    return out;
   };
+  function tileOfWord(w) {
+    if (w.custom) return { key: 'c:' + w.custom, label: w.label, type: w.type, sym: null, board: -1, img: w.img, custom: w.custom };
+    if (w.board >= 0) return { key: 'b:' + w.board, label: w.label, type: w.type, sym: w.sym, board: w.board };
+    if (w.sym) return { key: 's:' + w.sym, label: w.label, type: 'category', sym: w.sym, board: -1 };
+    return { key: 'u:' + w.raw, label: w.raw, type: 'category', sym: null, board: -1 };
+  }
+  var CAPS = { small: 12, medium: 24 };
+  /* Tiles for the board and the order the words are tapped. size: small (12), medium (24), full (the 45 words) or mine (only the picked and typed words).
+     The words of the phrase are always on the board, and so are the words picked in the picker. A board that is too small for them grows to the next size. */
+  SK.buildPhrase = function (text, size, ex) {
+    var B = window.VOICE_BOARD || [], words = SK.parsePhrase(text, ex), tiles = [], by = {}, i, pk = (ex && ex.picked) || [], cu = (ex && ex.custom) || [];
+    function add(t) { if (!t || by[t.key]) return false; by[t.key] = true; tiles.push(t); return true; }
+    var must = [];
+    words.forEach(function (w) { must.push(tileOfWord(w)); });
+    pk.forEach(function (w) { must.push({ key: w.key, label: w.label, type: w.type, sym: w.sym, board: w.board === undefined ? -1 : w.board, img: w.img, custom: w.custom }); });
+    var uniq = {}, nMust = 0; must.forEach(function (t) { if (!uniq[t.key]) { uniq[t.key] = 1; nMust++; } });
+    var sz = size === 'full' || size === 'mine' || size === 'medium' ? size : 'small';
+    if (sz === 'small' && nMust > 12) sz = 'medium';
+    if (sz === 'medium' && nMust > 24) sz = 'full';
+    if (sz === 'mine') {
+      cu.forEach(function (c) { add(customWord(c)); });
+    } else if (sz === 'full') {
+      B.forEach(function (r, bi) { add({ key: 'b:' + bi, label: r[0], type: r[2], sym: symbolFor(r[0], r[4]), board: bi }); });
+      cu.forEach(function (c) { add(customWord(c)); });
+    }
+    must.forEach(function (t) { add(t); });
+    if (sz === 'small' || sz === 'medium') {
+      var cap = CAPS[sz], j;
+      for (j = 0; j < FILLERS.length && tiles.length < cap; j++) { var fi = boardMap()[FILLERS[j]]; if (fi !== undefined) add({ key: 'b:' + fi, label: B[fi][0], type: B[fi][2], sym: symbolFor(B[fi][0], B[fi][4]), board: fi }); }
+      for (j = 0; j < B.length && tiles.length < cap; j++) add({ key: 'b:' + j, label: B[j][0], type: B[j][2], sym: symbolFor(B[j][0], B[j][4]), board: j });
+    }
+    // board order: the board words in their places, then everything else in the order it came
+    var order = {}; tiles.forEach(function (t, k) { order[t.key] = k; });
+    tiles.sort(function (a, b) { var ab = a.board >= 0, bb = b.board >= 0; if (ab && bb) return a.board - b.board; if (ab) return -1; if (bb) return 1; return order[a.key] - order[b.key]; });
+    var seq = words.map(function (w) { var k = tileOfWord(w).key; for (var q = 0; q < tiles.length; q++) if (tiles[q].key === k) return q; return 0; });
+    return { words: words, tiles: tiles, seq: seq, size: sz, full: sz === 'full', unmatched: words.filter(function (w) { return !w.matched; }).map(function (w) { return w.raw; }), text: String(text || '').trim() };
+  };
+  var imgCache = {};
+  function imageOf(url) {
+    if (!imgCache[url]) imgCache[url] = new Promise(function (res) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = url; });
+    return imgCache[url];
+  }
   SK.loadPhraseArt = function (model) {
-    return Promise.all(model.tiles.map(function (t) { return t.sym ? SK.symbolImage(t.sym).catch(function () {}) : null; }));
+    return Promise.all(model.tiles.map(function (t) {
+      if (t.img) return imageOf(t.img).then(function (im) { t.im = im; });
+      return t.sym ? SK.symbolImage(t.sym).catch(function () {}) : null;
+    }));
   };
+  SK.imageOf = imageOf;
 
 
   /* ---------- the phrase timeline ----------
@@ -263,34 +308,39 @@
   var INTRO = 0.5, PER = 11 / 12, END = 10 / 12, HOLD = 1.5;
   SK.phraseDuration = function (model) { return INTRO + PER * model.seq.length + END + HOLD; };
 
-  /* geometry for a frame of W x H. The tablet sits where the character can reach its top row, the character stands in front of it. */
+  /* Geometry for a frame of W x H. A tall frame puts the tablet at the top, as big as the tiles need, and the character stands in the strip
+     below it, so no tile is covered. A square or wide frame puts the tablet on the left and the character in the column beside it.
+     The character points with a long paper pointer that reaches every tile from where it stands. */
   SK.phraseLayout = function (W, H, model) {
-    var portrait = H > W * 1.2, n = model.tiles.length, m = W * 0.03;
-    var u = Math.min((portrait ? 0.4 : 0.56) * H / 100, 0.56 * W / 100), wt = SK.inkScale(u);
-    var baseY = H - m * 0.4 - u * 1.5, reach = 125 * u;
-    var b = W * 0.022, pad = b * 0.6, barH = W * 0.2, g = W * 0.012;
-    var cols = model.full ? (portrait ? 5 : 9) : (portrait ? 3 : 4);
-    if (n > cols * (model.full ? 9 : 4)) cols = Math.ceil(n / (model.full ? 5 : 4));
-    var rows = Math.ceil(n / cols);
-    var gw = W - 2 * m - 2 * b - 2 * pad, tw = (gw - (cols - 1) * g) / cols;
-    var top = b + pad + barH + pad * 1.2, tailH = pad + b * 1.6, topMin = baseY - reach * 0.93;
-    var th = tw * 1.12, tabY, tabH;
-    for (;;) {
-      tabH = top + rows * th + (rows - 1) * g + tailH;
-      tabY = Math.max(m, topMin - (top + 0.8 * th));
-      if (tabY + tabH <= H - m * 0.6 || th <= tw * 0.42) break;
-      th -= 2;
+    var portrait = H > W * 1.2, n = model.tiles.length, m = W * 0.03, b = W * 0.022, pad = b * 0.6, g = W * 0.012;
+    var barH = W * (portrait ? 0.17 : 0.15), tabW = portrait ? W - 2 * m : W * 0.68 - m;
+    var gw = tabW - 2 * b - 2 * pad, top = b + pad + barH + pad * 1.2, tailH = pad + b * 1.6;
+    var maxH = portrait ? H * 0.64 : H - 2 * m, cols = 3, tw, th, rows;
+    for (; cols <= 14; cols++) {
+      tw = (gw - (cols - 1) * g) / cols; rows = Math.ceil(n / cols); th = tw * 1.1;
+      if (top + rows * th + (rows - 1) * g + tailH <= maxH) break;
     }
-    tw = Math.min(tw, th * 1.3);
-    var T = { x: m, y: tabY, w: W - 2 * m, h: tabH, r: W * 0.04 };
+    tw = (gw - (cols - 1) * g) / cols; rows = Math.ceil(n / cols);
+    th = Math.min(tw * (portrait ? 1.3 : 1.25), (maxH - top - tailH - (rows - 1) * g) / rows);
+    var tabH = top + rows * th + (rows - 1) * g + tailH;
+    var T = { x: m, y: m, w: tabW, h: tabH, r: W * 0.04 };
     var S = { x: T.x + b, y: T.y + b, w: T.w - 2 * b, h: T.h - b * 2.6, r: W * 0.025 };
     var B = { x: S.x + pad, y: S.y + pad, w: S.w - 2 * pad, h: barH, r: W * 0.025 };
     var spW = barH * 0.74, gut = barH * 0.4;
     var speaker = { x: B.x + B.w - pad * 0.8 - gut - spW, y: B.y + (B.h - spW) / 2, w: spW, h: spW };
     var usedW = cols * tw + (cols - 1) * g, ox = S.x + pad + (gw - usedW) / 2, oy = B.y + B.h + pad * 1.2;
-    var tiles = [], i;
+    var tiles = [], i, u, baseY, homeX, track = portrait;
     for (i = 0; i < n; i++) tiles.push({ x: ox + (i % cols) * (tw + g), y: oy + Math.floor(i / cols) * (th + g), w: tw, h: th });
-    var L = { sc: W / 480, u: u, wt: wt, m: m, tablet: T, screen: S, bar: B, speaker: speaker, tiles: tiles, baseY: baseY, portrait: portrait, W: W, H: H, minX: 34 * u, maxX: W - 34 * u, st: {} };
+    if (portrait) {
+      var zoneH = H - (T.y + T.h) - m * 0.6;
+      u = Math.max(0.6, Math.min(zoneH / 112, W * 0.0062));
+      baseY = H - m * 0.5 - u * 1.5; homeX = W * 0.5;
+    } else {
+      var zoneW = W - (T.x + T.w) - m * 0.4;
+      u = Math.max(0.6, Math.min((zoneW + W * 0.02) / 92, H * 0.0052));
+      baseY = H - m * 0.5 - u * 1.5; homeX = T.x + T.w + zoneW / 2 + W * 0.005;
+    }
+    var L = { sc: W / 480, u: u, wt: SK.inkScale(u), m: m, tablet: T, screen: S, bar: B, speaker: speaker, tiles: tiles, baseY: baseY, portrait: portrait, W: W, H: H, minX: 34 * u, maxX: W - 34 * u, homeX: homeX, track: track, st: {} };
     L.chipSlot = function (i, count) {
       var ch = B.h * 0.84, gap = ch * 0.1, avail = speaker.x - pad * 0.8 - (B.x + pad);
       var w = Math.min(ch * 0.95, (avail - gap * (count - 1)) / Math.max(1, count)), h = Math.min(ch, w * 1.1);
@@ -299,27 +349,25 @@
     return L;
   };
 
-  /* the pose the character takes while pointing, and where it puts its feet and how high it hops so the tip reaches each tile */
+  /* the pose the character takes while pointing */
   function contactPose(def, side) {
     var p = { head: -5, wingA: 0, wingB: 0, lean: 3, bend: 0, hop: 0, look: side };
     if (def.wings === 2) { if (side < 0) { p.wingA = 75; p.wingB = 18; } else { p.wingB = 75; p.wingA = 18; } } else if (def.wings === 1 && side > 0) p.wingA = 75;
     return p;
   }
+  /* where the character stands for each tap and which hand it points with. In a tall frame it slides along the strip under the tile; in a wide one it stays put. */
   function stances(model, L, look) {
     var key = look ? look.kind : '-';
     if (L.st[key] && L.st[key].model === model) return L.st[key].list;
-    var u = L.u, hos = {};
-    [-1, 1].forEach(function (sd) { hos[sd] = look ? SK.handOffset(look, contactPose(look.def, sd), sd) : { x: 40 * sd, y: -28 }; });
-    var f = 0.8 * 84 * u, hopPx = 32 * u, s55 = Math.sin(55 * D2R);
     var list = model.seq.map(function (idx) {
-      var tl = L.tiles[idx], Tx = tl.x + tl.w / 2, Ty = tl.y + tl.h * 0.8, side = Tx < L.W * 0.5 ? -1 : 1, ho = hos[side], hx = ho.x * u, hy = ho.y * u;
-      var dyv = (L.baseY + hy) - Ty, h = clamp((dyv - f * s55) / hopPx, 0, 1.05), rise = clamp(dyv - h * hopPx, -0.5 * f, 0.97 * f);
-      var run = Math.sqrt(Math.max(0, f * f - rise * rise)), cx = clamp(Tx - hx - run * side, L.minX, L.maxX);
-      return { cx: cx, hop: h, tx: Tx, ty: Ty, side: side };
+      var tl = L.tiles[idx], Tx = tl.x + tl.w / 2, Ty = tl.y + tl.h * 0.78, cx = L.track ? clamp(Tx, L.minX, L.maxX) : L.homeX;
+      var side = Tx < cx - 1 ? -1 : (Tx > cx + 1 ? 1 : (Tx < L.W * 0.5 ? -1 : 1));
+      return { cx: cx, hop: 0.3, tx: Tx, ty: Ty, side: side };
     });
     L.st[key] = { model: model, list: list };
     return list;
   }
+  SK.contactPose = contactPose;
 
   var B_STEP = [0.12, 0.18, 0], B_JUMP = [0, 0, 0, 0, 0.5, 0.92, 1, 0.85, 0.3, 0, 0];
   var B_SY = [1, 1, 0.97, 0.9, 1.07, 1.03, 1, 1, 1.02, 0.88, 1.02], B_SX = [1, 1, 1.02, 1.07, 0.95, 0.98, 1, 1, 0.98, 1.09, 0.99];
@@ -332,7 +380,7 @@
   SK.phraseState = function (model, L, t, o) {
     var n = model.seq.length, total = Math.round(SK.phraseDuration(model) * FPS);
     var f = Math.floor(t * FPS + 1e-6) % total, look = o && o.look, st = stances(model, L, look), def = look && look.def;
-    var homeX = clamp(L.W * 0.27, L.minX, L.maxX);
+    var homeX = L.homeX;
     var press = [], chips = [], ring = null, i;
     var pose = { head: 0, wingA: 0, wingB: 0, lean: 0, bend: 0, hop: 0, look: 0 }, sc = base(), ey = eyeNew();
     var cx = homeX, sx = 1, sy = 1, k = 0, aimTo = null, flash = 0, speakPress = 0, sound = 0, bubbleK = 0, idle = true, happy = false;
@@ -353,7 +401,7 @@
       wings(wf, S.side); pose.lean = 3 * wf * S.side; pose.head = -5 * wf;
       pose.look = S.side;
       ey.pupilDX = pose.look * 0.9; ey.pupilDY = -0.7;
-      aimTo = { x: S.tx, y: S.ty, side: S.side };
+      aimTo = { x: S.tx, y: S.ty, side: S.side, long: true };
       // the tile presses in at the moment of contact
       var pr = fr === 6 || fr === 7 ? 1 : (fr === 8 ? 0.5 : 0);
       press[model.seq[cur]] = pr;
@@ -371,7 +419,7 @@
       flash = q < 6 ? E_FLASH[q] : 1; speakPress = q < 6 ? E_SPEAK[q] : 0; sound = q < 8 ? E_SOUND[q] : 0;
       happy = q >= 2;
       bubbleK = q < 8 ? 0 : (q === 8 ? 0.72 : (q === 9 ? 1.1 : 1));
-      aimTo = { x: homeX, y: L.baseY - 60 * L.u };
+      aimTo = { x: homeX, y: L.baseY - 60 * L.u, long: true };
     }
     // the words already tapped: a chip in the sentence bar, flying in right after the tile presses
     var done = cur < 0 ? 0 : Math.min(cur + (cur < n && fb - cur * BEAT >= 7 ? 1 : 0), n);
@@ -383,7 +431,10 @@
     sc.pose = pose; sc.sx = sx; sc.sy = sy;
     if (happy) { ey.shape = 'happy'; ey.pupilDY = 0; ey.pupilDX = 0; }
     sc.eyes = finishEyes(ey, sc, (f % 32 >= 10 && f % 32 <= 12) ? [0.45, 0, 0.45][f % 32 - 10] : 1);
-    sc.aim = aimTo ? { x: aimTo.x, y: aimTo.y, k: k, side: aimTo.side || 1 } : null;
+    sc.aim = aimTo ? { x: aimTo.x, y: aimTo.y, k: k, side: aimTo.side || 1, long: !!aimTo.long } : null;
     return { L: L, tiles: model.tiles, press: press, chips: chips, ring: ring, nWords: n, charX: cx, scene: sc, flash: flash, speakPress: speakPress, sound: sound, bubbleK: bubbleK, bubble: (o && o.bubble && bubbleK > 0) ? model.text : null };
   };
+  /* helpers the check-in module reuses */
+  SK.A = { smooth: smooth, outBack: outBack, lerp: lerp, clamp: clamp, rows: rows, hopAt: hopAt, applyHop: applyHop, eyeNew: eyeNew, eyePreset: eyePreset, finishEyes: finishEyes, breathOf: breathOf, base: base,
+    B_STEP: B_STEP, B_JUMP: B_JUMP, B_SY: B_SY, B_SX: B_SX, B_BEND: B_BEND, B_K: B_K, B_WING: B_WING, FPS: FPS };
 })();

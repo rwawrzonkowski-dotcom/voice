@@ -14,25 +14,28 @@
     mode: 'sticker', panel: 'who', kind: 'dibs', color: 0,
     pose: 'wave', fine: null, fineOpen: false, move: 'wave',
     emote: '', eyes: 'auto', hat: '', neck: '', hold: '', holdFind: '', holdOpen: false,
-    caption: '', bubbleOn: false, bubbleText: 'Hello!',
-    phrase: 'I want more juice', board: 'small', say: true,
+    caption: '', captionStyle: 'label', bubbleOn: false, bubbleText: 'Hello!',
+    phrase: 'I want more juice', board: 'small', say: true, picked: [], custom: [], wordFind: '', wordFilter: 'all',
     outline: 'thick', edge: 'cardboard', shadow: true,
-    bg: { sticker: 'none', reaction: 'none', phrase: 'cream' },
+    bg: { sticker: 'none', reaction: 'none', phrase: 'cream', checkin: 'classroom' }, ci: null, ciShape: 'tall',
     shape: 'square', gifSize: 480, pngSize: 512, guide: false
   };
   var S = JSON.parse(JSON.stringify(DEFAULTS));
   try {
     var saved = JSON.parse(localStorage.getItem('dibs-stickers-settings') || 'null');
-    if (saved && typeof saved === 'object') { for (var k0 in saved) if (k0 in DEFAULTS && k0 !== 'bg') S[k0] = saved[k0]; if (saved.bg) for (var b0 in saved.bg) S.bg[b0] = saved.bg[b0]; }
+    if (saved && typeof saved === 'object') { for (var k0 in saved) if (k0 in DEFAULTS && k0 !== 'bg' && k0 !== 'ci') S[k0] = saved[k0]; if (saved.bg) for (var b0 in saved.bg) S.bg[b0] = saved.bg[b0]; }
   } catch (e) {}
   if (!DP.PUPPETS[S.kind]) S.kind = 'dibs';
-  function persist() { try { localStorage.setItem('dibs-stickers-settings', JSON.stringify(S)); } catch (e) {} }
+  S.ci = SK.ciDefaults(new Date());
+  if (S.mode === 'checkin' && !SK.ciModel) S.mode = 'sticker';
+  function persist() { try { var c = {}, k; for (k in S) if (k !== 'ci') c[k] = S[k]; localStorage.setItem('dibs-stickers-settings', JSON.stringify(c)); } catch (e) {} }
 
-  var MODES = [{ id: 'sticker', name: 'Sticker' }, { id: 'reaction', name: 'Reaction GIF' }, { id: 'phrase', name: 'Say it on the app', short: 'Say it' }];
+  var MODES = [{ id: 'sticker', name: 'Sticker' }, { id: 'reaction', name: 'Reaction GIF', short: 'Reaction' }, { id: 'phrase', name: 'Say it on the app', short: 'Say it' }, { id: 'checkin', name: 'Check-in', short: 'Check-in' }];
   var PANELS = {
     sticker: [['who', 'Who'], ['pose', 'Pose'], ['extras', 'Extras'], ['words', 'Words'], ['look', 'Look'], ['save', 'Save']],
     reaction: [['who', 'Who'], ['move', 'Move'], ['extras', 'Extras'], ['words', 'Words'], ['look', 'Look'], ['save', 'Save']],
-    phrase: [['who', 'Who'], ['phrase', 'Phrase'], ['look', 'Look'], ['save', 'Save']]
+    checkin: [['who', 'Who'], ['answer', 'Answer'], ['look', 'Look'], ['save', 'Save']],
+    phrase: [['who', 'Who'], ['phrase', 'Phrase'], ['addwords', 'Add words'], ['look', 'Look'], ['save', 'Save']]
   };
 
   /* ---------- the character and what it wears ---------- */
@@ -40,16 +43,18 @@
   function wantedSel() {
     var h = null;
     if (S.hold) { var p = S.hold.split(':'); h = { t: p[0], id: p.slice(1).join(':') }; }
-    return { kind: S.kind, color: S.color, emote: S.mode === 'phrase' ? '' : S.emote, hat: S.mode === 'phrase' ? '' : S.hat, neck: S.mode === 'phrase' ? '' : S.neck, hold: S.mode === 'phrase' ? null : h, pointer: S.mode === 'phrase' };
+    return { kind: S.kind, color: S.color, emote: S.mode === 'phrase' ? '' : S.emote, hat: S.mode === 'phrase' ? '' : S.hat, neck: S.mode === 'phrase' ? '' : S.neck, hold: S.mode === 'phrase' ? null : h, pointer: S.mode === 'phrase' || S.mode === 'checkin' };
   }
+  var lookScarf = null;
   function refreshLook() {
     var sel = wantedSel(), key = JSON.stringify(sel);
     if (key === lookKey && look) { dirty = true; return Promise.resolve(); }
     lookKey = key;
-    var seq = ++lookSeq;
-    return Promise.all([SK.loadLook(sel), SK.preloadEmotes(SK.moveEmotes())]).then(function (r) {
+    var seq = ++lookSeq, jobs = [SK.loadLook(sel), SK.preloadEmotes(SK.moveEmotes().concat(['sweat', 'shiver']))];
+    if (S.mode === 'checkin') { var s2 = JSON.parse(JSON.stringify(sel)); s2.neck = 'scarf'; jobs.push(SK.loadLook(s2)); }
+    return Promise.all(jobs).then(function (r) {
       if (seq !== lookSeq) return;
-      look = r[0]; dirty = true;
+      look = r[0]; lookScarf = r[2] || null; dirty = true;
     }, function (e) { say('Could not draw that: ' + (e && e.message || e), true); });
   }
 
@@ -65,11 +70,14 @@
 
   /* ---------- phrase model ---------- */
   var model = null, modelKey = '', modelReady = false, layoutCache = {};
+  function extras() {
+    return { picked: (S.picked || []).map(function (k) { return SK.wordByKey(k, S.custom); }).filter(Boolean), custom: S.custom || [] };
+  }
   function refreshModel() {
-    var key = S.phrase + '|' + S.board;
+    var key = S.phrase + '|' + S.board + '|' + (S.picked || []).join(',') + '|' + (S.custom || []).map(function (c) { return c.id + c.label + c.type + (c.img ? c.img.length : 0); }).join(',');
     if (key === modelKey && model) return;
     modelKey = key; layoutCache = {};
-    model = SK.buildPhrase(S.phrase, S.board); modelReady = false;
+    model = SK.buildPhrase(S.phrase, S.board, extras()); modelReady = false;
     var m = model;
     SK.loadPhraseArt(m).then(function () { if (m === model) { modelReady = true; dirty = true; } });
   }
@@ -79,8 +87,21 @@
     return layoutCache[k];
   }
 
+  /* ---------- check-in ---------- */
+  var ciCache = {};
+  function ciModelFor(part) {
+    var key = part + '|' + JSON.stringify(S.ci);
+    if (!ciCache[key]) { var keys = Object.keys(ciCache); if (keys.length > 24) delete ciCache[keys[0]]; ciCache[key] = SK.ciModel(part, S.ci); }
+    return ciCache[key];
+  }
+  function drawCheckinFrame(cv, W, H, model, frame, st) {
+    var L = SK.ciLayout(W, H), P = SK.ciState(model, L, (frame + 0.02) / SK.FPS, { look: look });
+    SK.drawCheckin(cv, W, H, { plain: look, scarf: lookScarf }, P, st);
+  }
+
   /* ---------- drawing a frame, for the preview and for every export ---------- */
-  function aspect() { return S.mode === 'sticker' ? 1 : (S.shape === 'tall' ? 9 / 16 : 1); }
+  function aspect() { return S.mode === 'sticker' ? 1 : (S.mode === 'checkin' ? (S.ciShape === 'tall' ? 9 / 16 : 1) : (S.shape === 'tall' ? 9 / 16 : 1)); }
+  function tallNow() { return S.mode === 'checkin' ? S.ciShape === 'tall' : S.shape === 'tall'; }
   function styleFor(ov) {
     ov = ov || {};
     return { outline: S.outline, edge: S.edge, shadow: S.shadow && !ov.noShadow, backdrop: ov.bg || S.bg[S.mode] };
@@ -88,12 +109,13 @@
   function duration() {
     if (S.mode === 'reaction') return SK.moveFrames(S.move) / SK.FPS;
     if (S.mode === 'phrase') return SK.phraseDuration(model);
+    if (S.mode === 'checkin') return SK.ciDuration(ciModelFor(S.ci.part));
     return SK.STILL_FRAMES / SK.FPS;    // the breathing loop of a still, in the preview only
   }
-  function goodTime() { return S.mode === 'phrase' ? Math.max(0, duration() - 0.9) : (S.mode === 'sticker' ? 0 : duration() * 0.3); }
+  function goodTime() { return S.mode === 'phrase' ? Math.max(0, duration() - 0.9) : (S.mode === 'checkin' ? SK.ciGoodTime(ciModelFor(S.ci.part)) : (S.mode === 'sticker' ? 0 : duration() * 0.3)); }
   /* the fit for the picture: the smallest box around every picture of the loop (cached on the look), so nothing is cut off */
   function planFor(sceneFn, key) {
-    return SK.planFor(look, key + '|' + (S.caption || '') + '|' + (S.bubbleOn ? S.bubbleText : ''), sceneFn, { caption: S.caption || '', bubble: S.bubbleOn ? S.bubbleText : '' });
+    return SK.planFor(look, key + '|' + (S.caption || '') + '|' + S.captionStyle + '|' + (S.bubbleOn ? S.bubbleText : ''), sceneFn, { caption: S.caption || '', captionStyle: S.captionStyle, bubble: S.bubbleOn ? S.bubbleText : '' });
   }
   /* ov: {noShadow, bg, still (a saved sticker stays still, the preview breathes), popT (first loop of a video: the emote pops in once)} */
   function renderAt(cv, W, H, t, ov) {
@@ -108,6 +130,8 @@
       var sc2 = SK.frameAt(S.move, t, S.emote, S.eyes, { popT: ov.popT });
       var plan2 = planFor(function () { return SK.moveLoop(S.move, S.emote); }, 'r|' + S.move + '|' + S.emote);
       SK.drawReactionFrame(cv, W, H, look, sc2, st, { plan: plan2 });
+    } else if (m === 'checkin') {
+      drawCheckinFrame(cv, W, H, ciModelFor(S.ci.part), Math.floor(t * SK.FPS + 1e-6), st);
     } else {
       if (!model || !modelReady) return false;
       var L = layoutFor(W, H), P = SK.phraseState(model, L, t, { bubble: S.say, look: look });
@@ -121,14 +145,14 @@
   var playing = !reduced, t0 = 0, pausedT = 0, lastFrame = -1, pvW = 0, pvH = 0;
   function layoutStage() {
     var wrap = stage.parentNode.parentNode, avail = Math.min(wrap.clientWidth || 360, 560), a = aspect();
-    var maxH = window.innerWidth >= 900 ? window.innerHeight * 0.72 : Math.max(220, window.innerHeight * 0.40);
+    var maxH = window.innerWidth >= 900 ? window.innerHeight * 0.72 : Math.max(220, window.innerHeight * (S.mode === 'checkin' && S.ciShape === 'tall' ? 0.56 : 0.40));
     var w = Math.min(avail - 8, maxH * a), h = w / a;
     stage.style.width = Math.round(w) + 'px'; stage.style.height = Math.round(h) + 'px';
     var dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
     if (cw !== pvW || ch !== pvH) { pvW = cw; pvH = ch; pv.width = cw; pv.height = ch; dirty = true; lastFrame = -1; }
     stage.className = 'stage' + (S.bg[S.mode] === 'none' ? ' checker' : '');
     var safe = $('safe');
-    safe.hidden = !(S.guide && S.shape === 'tall' && S.mode !== 'sticker');
+    safe.hidden = !(S.guide && tallNow() && S.mode !== 'sticker');
     if (!safe.hidden && !safe.firstChild) safe.innerHTML = '<i style="left:0;right:0;top:0;height:8%"></i><i style="left:0;right:0;bottom:0;height:25%"></i><i style="right:0;top:8%;bottom:25%;width:12%"></i>';
   }
   function curT() { return playing ? ((performance.now() - t0) / 1000) % Math.max(0.1, duration()) : pausedT; }
@@ -156,6 +180,188 @@
   function chipsFor(key, list, cur) { return '<div class="row">' + list.map(function (o) { return chip(key, o[0], o[1], String(cur) === String(o[0])); }).join('') + '</div>'; }
   function thumbChip(key, val, label, on, svg) { return chip(key, val, label, on, 'thumb', svg ? '<img alt="" src="' + svgUri(svg) + '">' : '<img alt="" src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 44 44%27%3E%3Cpath d=%27M10 10L34 34M34 10L10 34%27 stroke=%27%232a2350%27 stroke-width=%273%27 fill=%27none%27/%3E%3C/svg%3E">'); }
   function slider(key, label, min, max, step, val) { return '<label class="slide"><span>' + label + '</span><input type="range" data-in="' + key + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '" aria-label="' + label + '"></label>'; }
+
+
+  /* ---------- extra words: the picker, your own word tiles, saved sets ---------- */
+  var WORD_TYPES = [['people', 'Person'], ['action', 'Action'], ['describing', 'Describing'], ['question', 'Question'], ['social', 'Social'], ['category', 'Thing']];
+  var draft = { label: '', type: 'people', img: '' }, SETS_KEY = 'dibs-stickers-wordsets', setName = '';
+  var BUILTIN_SETS = [{ name: 'Morning check-in', builtin: true, picked: ['b:0', 'b:1', 's:happy', 's:sad', 's:mad', 's:calm', 's:excited', 's:scared', 's:silly', 's:hungry', 'b:30', 'b:35', 'b:36', 'b:14', 'b:15', 'b:29', 's:classroom'], custom: [] }];
+  function loadSets() { var l = []; try { l = JSON.parse(localStorage.getItem(SETS_KEY) || '[]') || []; } catch (e) {} return BUILTIN_SETS.concat(l); }
+  function saveSets(list) { try { localStorage.setItem(SETS_KEY, JSON.stringify(list.filter(function (x) { return !x.builtin; }))); } catch (e) { say('This browser would not keep the set.', true); } }
+  var catalog = null;
+  function wordImg(w) { return w.img ? w.img : (w.sym && A.symbols[w.sym] ? svgUri(A.symbols[w.sym]) : ''); }
+  function pickListHtml() {
+    if (!catalog) catalog = SK.wordCatalog();
+    var q = (S.wordFind || '').toLowerCase().trim(), f = S.wordFilter, list = [], i;
+    var mine = (S.custom || []).map(function (c) { return { key: 'c:' + c.id, label: c.label, type: c.type, sym: null, img: c.img, board: -1 }; });
+    if (f === 'mine') list = mine; else if (f === 'board') list = catalog.filter(function (w) { return w.board >= 0; }); else if (f === 'pictures') list = catalog.filter(function (w) { return w.board < 0; }); else list = mine.concat(catalog);
+    list = list.filter(function (w) { return !q || w.label.toLowerCase().indexOf(q) >= 0; });
+    if (!list.length) return '<p class="help">No word matches. Try fewer letters, or make a word tile below.</p>';
+    return '<div class="row">' + list.map(function (w) {
+      var on = (S.picked || []).indexOf(w.key) >= 0, im = wordImg(w);
+      return '<button type="button" class="chip thumb wtile" data-act="pick" data-val="' + esc(w.key) + '" aria-pressed="' + on + '" style="border-bottom-color:' + (SK.TYPE_COLORS[w.type] || '#fff') + '">' + (im ? '<img alt="" src="' + im + '">' : '<span class="nopic">' + esc(w.label.slice(0, 1).toUpperCase()) + '</span>') + esc(w.label) + '</button>';
+    }).join('') + '</div>';
+  }
+  function addWordsHtml() {
+    var h = '<h3>Add words to the board</h3><p class="help">Pick any of the 45 board words and 88 app pictures. They join the tablet in board order and your phrase can use them.</p>';
+    h += '<input type="search" class="field" data-in="wordFind" placeholder="Search words, like juice or happy" aria-label="Search words" value="' + esc(S.wordFind || '') + '" autocomplete="off" style="margin-top:8px">';
+    h += '<div class="row" style="margin-top:8px">' + [['all', 'All'], ['board', 'Board words'], ['pictures', 'Picture words'], ['mine', 'My word tiles']].map(function (o) { return chip('wordFilter', o[0], o[1], S.wordFilter === o[0]); }).join('') + '</div>';
+    h += '<div class="sympick" id="pickList" tabindex="0" aria-label="Words to add">' + pickListHtml() + '</div>';
+    h += '<p class="help" id="pickCount" style="margin-top:6px">' + pickedText() + '</p>';
+    h += '<div class="row"><button type="button" class="btn small" data-act="pickclear">Clear picked words</button></div>';
+    h += '<h3>Make your own word tile</h3><label class="lab" for="wlab">The word</label><input type="text" id="wlab" class="field" data-in="wlabel" maxlength="20" placeholder="Like Mr. Lee" value="' + esc(draft.label) + '" autocomplete="off">';
+    h += '<label class="lab">Word color</label><div class="row">' + WORD_TYPES.map(function (o) { return '<button type="button" class="chip sw" data-act="wtype" data-val="' + o[0] + '" aria-pressed="' + (draft.type === o[0]) + '"><span class="swatch" style="background:' + SK.TYPE_COLORS[o[0]] + '"></span>' + o[1] + '</button>'; }).join('') + '</div>';
+    h += '<label class="lab" for="wpic">A picture from this device (optional)</label><input type="file" id="wpic" accept="image/*" class="field" data-in="wfile">';
+    h += '<div class="row" style="margin-top:8px;align-items:center">' + (draft.img ? '<img alt="Your picture" src="' + draft.img + '" style="width:56px;height:56px;object-fit:contain;border:2px solid var(--ink);border-radius:8px;background:#fff"><button type="button" class="btn small" data-act="wnopic">Remove picture</button>' : '') + '<button type="button" class="btn primary" data-act="wadd" style="min-height:48px">Add my word</button></div>';
+    h += '<p class="help">The picture stays on this device. It is made small and kept in this browser only, and nothing is uploaded.</p>';
+    if ((S.custom || []).length) h += '<div class="wchips" style="margin-top:8px">' + S.custom.map(function (c) { return '<span class="wchip" style="background:' + SK.TYPE_COLORS[c.type] + '">' + (c.img ? '<img alt="" src="' + c.img + '">' : '') + esc(c.label) + '<button type="button" class="x" data-act="wdel" data-val="' + c.id + '" aria-label="Remove ' + esc(c.label) + '">Remove</button></span>'; }).join('') + '</div>';
+    h += '<h3>Saved word sets</h3><div class="row">' + loadSets().map(function (st, i) { return '<button type="button" class="chip" data-act="setload" data-val="' + i + '">' + esc(st.name) + '</button>'; }).join('') + '</div>';
+    h += '<div class="row" style="margin-top:6px;align-items:center"><input type="text" class="field" data-in="setname" maxlength="24" placeholder="Name this set, like Snack time" aria-label="Name for the set" value="' + esc(setName) + '" autocomplete="off" style="flex:1 1 160px;width:auto"><button type="button" class="btn small" data-act="setsave">Save set</button></div>';
+    var sets = loadSets().filter(function (x) { return !x.builtin; });
+    if (sets.length) h += '<div class="row" style="margin-top:6px">' + sets.map(function (st, i) { return '<button type="button" class="btn small" data-act="setdel" data-val="' + i + '">Delete ' + esc(st.name) + '</button>'; }).join('') + '</div>';
+    return h;
+  }
+  function pickedText() { var n = (S.picked || []).length, c = (S.custom || []).length; return n + ' picked, ' + c + ' own word tile' + (c === 1 ? '' : 's') + '.'; }
+  function wordsChanged() { persist(); refreshModel(); dirty = true; restartClock(); }
+  /* shrink a picture from the device to 160 px and keep it as a small png data address */
+  function readPicture(file) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onerror = function () { rej(new Error('could not read the file')); };
+      fr.onload = function () {
+        var im = new Image();
+        im.onerror = function () { rej(new Error('that file is not a picture')); };
+        im.onload = function () {
+          var c = document.createElement('canvas'), r = Math.min(1, 160 / Math.max(im.width, im.height));
+          c.width = Math.max(1, Math.round(im.width * r)); c.height = Math.max(1, Math.round(im.height * r));
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          res(c.toDataURL('image/png'));
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+  function wordAct(act, b) {
+    var v = b.getAttribute('data-val'), i;
+    if (act === 'pick') { i = S.picked.indexOf(v); if (i >= 0) S.picked.splice(i, 1); else S.picked.push(v); b.setAttribute('aria-pressed', i < 0 ? 'true' : 'false'); $('pickCount').textContent = pickedText(); wordsChanged(); return true; }
+    if (act === 'pickclear') { S.picked = []; wordsChanged(); renderPanel(); return true; }
+    if (act === 'wtype') { draft.type = v; renderPanel(); return true; }
+    if (act === 'wnopic') { draft.img = ''; renderPanel(); return true; }
+    if (act === 'wadd') {
+      var lab = (draft.label || '').trim();
+      if (!lab) { say('Type the word first.', true); return true; }
+      var id = 1; S.custom.forEach(function (c) { id = Math.max(id, c.id + 1); });
+      S.custom.push({ id: id, label: lab, type: draft.type, img: draft.img || '' });
+      S.picked.push('c:' + id);
+      draft.label = ''; draft.img = ''; say('Added ' + lab + '.');
+      wordsChanged(); renderPanel(); return true;
+    }
+    if (act === 'wdel') {
+      var cid = parseInt(v, 10); S.custom = S.custom.filter(function (c) { return c.id !== cid; }); S.picked = S.picked.filter(function (k) { return k !== 'c:' + cid; });
+      wordsChanged(); renderPanel(); return true;
+    }
+    if (act === 'setload') {
+      var st = loadSets()[parseInt(v, 10)]; if (!st) return true;
+      var idMap = {}, nid = 1; S.custom.forEach(function (c) { nid = Math.max(nid, c.id + 1); });
+      (st.custom || []).forEach(function (c) { var ex = null; S.custom.forEach(function (o) { if (o.label === c.label && o.type === c.type && o.img === c.img) ex = o; }); if (!ex) { ex = { id: nid++, label: c.label, type: c.type, img: c.img || '' }; S.custom.push(ex); } idMap[c.id] = ex.id; });
+      S.picked = (st.picked || []).map(function (k) { if (k.indexOf('c:') === 0) { var nm = idMap[parseInt(k.slice(2), 10)]; return nm ? 'c:' + nm : null; } return k; }).filter(Boolean);
+      say('Loaded the set ' + st.name + '.'); wordsChanged(); renderPanel(); return true;
+    }
+    if (act === 'setsave') {
+      var nm2 = (setName || '').trim(); if (!nm2) { say('Name the set first.', true); return true; }
+      var all = loadSets().filter(function (x) { return !x.builtin; }).filter(function (x) { return x.name !== nm2; });
+      var used = {}; S.picked.forEach(function (k) { if (k.indexOf('c:') === 0) used[k.slice(2)] = 1; });
+      all.push({ name: nm2, picked: S.picked.slice(), custom: S.custom.filter(function (c) { return used[c.id]; }).map(function (c) { return { id: c.id, label: c.label, type: c.type, img: c.img }; }) });
+      saveSets(all); say('Saved the set ' + nm2 + '.'); renderPanel(); return true;
+    }
+    if (act === 'setdel') {
+      var mine = loadSets().filter(function (x) { return !x.builtin; }); mine.splice(parseInt(v, 10), 1); saveSets(mine); renderPanel(); return true;
+    }
+    return false;
+  }
+
+
+  /* ---------- check-in: the answer controls and the whole-check-in video ---------- */
+  function partName(id) { return SK.CI_PARTS.filter(function (p) { return p[0] === id; })[0][1]; }
+  function wholeSeconds() { var n = 0; SK.CI_PARTS.forEach(function (p, i) { n += SK.ciFrames(ciModelFor(p[0])) - (i ? 3 : 0); }); return Math.round(n / SK.FPS); }
+  function actChip(act, val, label, on) { return '<button type="button" class="chip" data-act="' + act + '" data-val="' + esc(val) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(label) + '</button>'; }
+  function checkinHtml() {
+    var ci = S.ci, h = '<h3>Which answer</h3><div class="row">' + SK.CI_PARTS.map(function (p) { return actChip('cipart', p[0], p[1], ci.part === p[0]); }).join('') + '</div>';
+    if (ci.part === 'day') {
+      h += '<h3>Day</h3><div class="row">' + [1, 2, 3, 4, 5, 6, 0].map(function (d) { return actChip('cidow', d, SK.CI_DAYS[[1, 2, 3, 4, 5, 6, 0].indexOf(d)], ci.dow === d); }).join('') + '</div>';
+      h += '<p class="help">Dibs tears off the old page and the new day drops in. Saturday and Sunday get a celebration.</p>';
+    } else if (ci.part === 'month') {
+      h += '<h3>Month</h3><div class="row">' + SK.CI_MONTHS.map(function (n, i) { return actChip('cimonth', i, n, ci.month === i); }).join('') + '</div>';
+    } else if (ci.part === 'year') {
+      h += '<label class="lab" for="ciYear">Year</label><input type="text" inputmode="numeric" id="ciYear" class="field" data-in="ci.year" maxlength="4" value="' + esc(ci.year) + '" autocomplete="off" aria-label="Year">';
+      h += '<p class="help">Dibs taps each number and the digits roll in like an odometer.</p>';
+    } else if (ci.part === 'weather') {
+      h += '<h3>Weather</h3><div class="row">' + SK.CI_WEATHER.map(function (w) { return actChip('ciweather', w[0], w[0], ci.weather === w[0]); }).join('') + '</div>';
+      h += '<p class="help">The tiles are the ones on the VOICE Weather screen. Each one has its own little scene.</p>';
+    } else if (ci.part === 'temp') {
+      h += '<label class="lab" for="ciTemp">Temperature</label><input type="text" inputmode="numeric" id="ciTemp" class="field" data-in="ci.temp" maxlength="4" value="' + esc(ci.temp) + '" autocomplete="off" aria-label="Temperature">';
+      h += '<div class="row" style="margin-top:8px">' + actChip('ciunit', 'F', 'Fahrenheit', ci.unit !== 'C') + actChip('ciunit', 'C', 'Celsius', ci.unit === 'C') + '</div>';
+      h += '<p class="help">The thermometer fills to the number. Dibs shows hot, warm, cool or cold.</p>';
+    } else {
+      h += '<label class="lab" for="ciName">Name on the card</label><input type="text" id="ciName" class="field" data-in="ci.name" maxlength="18" placeholder="Dibs" value="' + esc(ci.name) + '" autocomplete="off" aria-label="Name on the card">';
+      h += '<p class="help">Leave it empty for Dibs. A name you type shows only in this picture. It is not saved and nothing is uploaded.</p>';
+    }
+    h += '<div class="row" style="margin-top:10px"><button type="button" class="btn small" data-act="citoday">Use today\'s date</button></div>';
+    return h;
+  }
+  function ciChanged() { dirty = true; restartClock(); renderPanel(); }
+  function ciAct(act, b) {
+    var v = b.getAttribute('data-val');
+    if (act === 'cipart') { S.ci.part = v; ciChanged(); return true; }
+    if (act === 'cidow') { S.ci.dow = parseInt(v, 10); ciChanged(); return true; }
+    if (act === 'cimonth') { S.ci.month = parseInt(v, 10); ciChanged(); return true; }
+    if (act === 'ciweather') { S.ci.weather = v; ciChanged(); return true; }
+    if (act === 'ciunit') { S.ci.unit = v; ciChanged(); return true; }
+    if (act === 'citoday') { var keep = S.ci.part, nm = S.ci.name; S.ci = SK.ciDefaults(new Date()); S.ci.part = keep; S.ci.name = nm; ciChanged(); return true; }
+    return false;
+  }
+  /* the whole check-in: the six answers one after the other in one 9 by 16 video, recorded as it plays */
+  function makeWhole() {
+    var mime = pickMime();
+    if (!mime || !HTMLCanvasElement.prototype.captureStream) return say('This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true);
+    if (!look) return say('Still drawing. Try again in a moment.', true);
+    say('');
+    var W = 1080, H = 1920, models = SK.CI_PARTS.map(function (p) { return ciModelFor(p[0]); }), segs = [], total = 0;
+    models.forEach(function (m, i) { var n = SK.ciFrames(m), from = i ? 3 : 0; segs.push({ m: m, from: from, n: n, at: total }); total += n - from; });
+    var secs = total / SK.FPS, out = document.createElement('canvas'); out.width = W; out.height = H;
+    var octx = out.getContext('2d'), cache = document.createElement('canvas'); cache.width = W; cache.height = H;
+    var wasPlaying = playing; setPlaying(false);
+    job = { cancelled: false };
+    showProgress('Making the whole check-in', 'Six answers, about ' + Math.round(secs) + ' seconds. It records as it plays, so keep this page open.');
+    var st = styleFor({ bg: S.bg.checkin === 'none' ? 'classroom' : S.bg.checkin });
+    var stream = out.captureStream(30), chunks = [], rec;
+    try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000 }); } catch (e) { try { rec = new MediaRecorder(stream); } catch (e2) { $('progressModal').hidden = true; return say('This browser could not start the recorder.', true); } }
+    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+    var done = false;
+    rec.onstop = function () {
+      if (done) return; done = true;
+      $('progressModal').hidden = true;
+      var cancelled = job && job.cancelled; job = null; if (wasPlaying) setPlaying(true);
+      if (cancelled) return;
+      var type = (rec.mimeType || mime).split(';')[0], blob = new Blob(chunks, { type: type }), ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+      if (!blob.size) return say('The video came out empty. Try again.', true);
+      var c2 = document.createElement('canvas'); c2.width = 540; c2.height = 960; drawCheckinFrame(c2, 540, 960, models[3], Math.round(SK.ciGoodTime(models[3]) * SK.FPS), st);
+      showResult({ kind: 'video', blob: blob, type: type, ext: ext, name: 'dibs-whole-check-in', w: W, h: H, thumb: thumbOf(c2, 96), transparent: false, frames: total });
+    };
+    var start = performance.now(), last = -1;
+    rec.start();
+    (function loop() {
+      var el = (performance.now() - start) / 1000;
+      if (job && job.cancelled || el >= secs) { try { rec.stop(); } catch (e) {} return; }
+      var gf = Math.min(total - 1, Math.floor(el * SK.FPS + 1e-6)), i2 = 0;
+      while (i2 < segs.length - 1 && gf >= segs[i2 + 1].at) i2++;
+      if (gf !== last) { var sg = segs[i2]; drawCheckinFrame(cache, W, H, sg.m, sg.from + (gf - sg.at), st); last = gf; }
+      octx.drawImage(cache, 0, 0);
+      setProgress(el / secs);
+      setTimeout(loop, 16);
+    })();
+  }
 
   var HOLD_COSTUMES = ['stick', 'football'];
   function panelHtml(p) {
@@ -197,6 +403,7 @@
     } else if (p === 'words') {
       h += '<label class="lab" for="capIn">Caption on a paper strip</label><input type="text" id="capIn" class="field" data-in="caption" maxlength="24" placeholder="Like Thank you" value="' + esc(S.caption) + '" autocomplete="off">';
       h += '<div class="row" style="margin-top:8px">' + ['Thank you', 'Yes!', 'No', 'Hi!', 'Help', 'LOL'].map(function (c) { return '<button type="button" class="chip" data-act="cap" data-val="' + c + '" aria-pressed="' + (S.caption === c ? 'true' : 'false') + '">' + c + '</button>'; }).join('') + '<button type="button" class="chip" data-act="cap" data-val="">No caption</button></div>';
+      h += '<h3>Caption style</h3>' + chipsFor('captionStyle', SK.CAPTION_STYLES, S.captionStyle);
       h += '<h3>Speech bubble</h3><div class="row">' + chip('bubbleOn', 'true', 'On', S.bubbleOn) + chip('bubbleOn', 'false', 'Off', !S.bubbleOn) + '</div>';
       if (S.bubbleOn) h += '<input type="text" class="field" data-in="bubbleText" maxlength="40" aria-label="What the bubble says" value="' + esc(S.bubbleText) + '" autocomplete="off">';
     } else if (p === 'phrase') {
@@ -204,8 +411,13 @@
       h += '<p class="help" id="phHelp" style="margin-top:6px">Each word is found on the VOICE board and tapped in turn. Words with a picture show it on the tile.</p>';
       h += '<div id="wchips" class="wchips"></div>';
       h += '<h3>Try one</h3><div class="row">' + ['I want more juice', 'I want water', 'I like you', 'I want help', 'Stop that', 'Go home'].map(function (c) { return '<button type="button" class="chip" data-act="phr" data-val="' + c + '" aria-pressed="' + (S.phrase === c ? 'true' : 'false') + '">' + c + '</button>'; }).join('') + '</div>';
-      h += '<h3>Board size</h3><div class="row">' + chip('board', 'small', 'Small, 12 tiles', S.board === 'small') + chip('board', 'full', 'Full board, 45 tiles', S.board === 'full') + '</div>';
+      h += '<h3>Board size</h3><div class="row">' + chip('board', 'small', 'Small, 12', S.board === 'small') + chip('board', 'medium', 'Medium, 24', S.board === 'medium') + chip('board', 'full', 'Full, 45', S.board === 'full') + chip('board', 'mine', 'Only my words', S.board === 'mine') + '</div>';
+      h += '<p class="help">' + (S.board === 'mine' ? 'Only the words you picked, your own word tiles and the words in your phrase.' : 'Words you add in Add words join the board in board order. The words in your phrase are always on it.') + (model && model.size !== S.board && S.board !== 'mine' ? ' The board grew to ' + model.size + ' size to fit all the words.' : '') + '</p>';
       h += '<h3>Say it in a bubble at the end</h3><div class="row">' + chip('say', 'true', 'On', S.say) + chip('say', 'false', 'Off', !S.say) + '</div>';
+    } else if (p === 'answer') {
+      h += checkinHtml();
+    } else if (p === 'addwords') {
+      h += addWordsHtml();
     } else if (p === 'look') {
       h += '<h3>Outline</h3>' + chipsFor('outline', [['thick', 'Thick'], ['thin', 'Thin'], ['none', 'None']], S.outline);
       h += '<h3>Edge</h3>' + chipsFor('edge', [['cardboard', 'Cardboard'], ['flat', 'Flat']], S.edge);
@@ -215,7 +427,15 @@
       }).join('') + '</div>';
       if (S.bg[S.mode] === 'none') h += '<p class="help">Transparent shows a checkerboard here only. Nothing is drawn behind it when you save.</p>';
     } else if (p === 'save') {
-      if (m === 'sticker') {
+      if (m === 'checkin') {
+        h += '<h3>Shape</h3>' + chipsFor('ciShape', [['tall', 'Tall, 9 by 16'], ['square', 'Square']], S.ciShape);
+        if (S.ciShape === 'square') h += '<h3>GIF size</h3>' + chipsFor('gifSize', [[480, '480 px'], [600, '600 px, GIPHY']], S.gifSize);
+        h += '<p class="note">This saves the answer you are looking at: ' + esc(partName(S.ci.part)) + '. Each of the six answers is its own GIF, video or picture.</p>';
+        h += '<div class="bigsave"><button type="button" class="btn primary" id="btnMakeGif">Make GIF</button><button type="button" class="btn" id="btnMakeVideo">Make video</button><button type="button" class="btn" id="btnSavePng">Save picture</button></div>';
+        h += '<h3>The whole check-in</h3><p class="help">Day, month, year, weather, temperature and attendance, one after the other, in one 9 by 16 video of about ' + wholeSeconds() + ' seconds. It records as it plays, so keep this page open.</p>';
+        h += '<div class="bigsave"><button type="button" class="btn primary" id="btnWhole">Make the whole check-in</button></div>';
+        if (S.ciShape === 'tall') h += '<div class="row" style="margin-top:8px"><button type="button" class="btn small" data-act="guide" aria-pressed="' + (S.guide ? 'true' : 'false') + '">Show TikTok safe area</button></div>';
+      } else if (m === 'sticker') {
         h += '<h3>Size</h3>' + chipsFor('pngSize', [[512, '512 px, WhatsApp and Telegram'], [618, '618 px, iMessage large'], [1080, '1080 px, big']], S.pngSize);
         h += '<div class="bigsave"><button type="button" class="btn primary" id="btnSavePng">Save sticker</button></div>';
         h += '<p class="note">On iPhone: save the picture to Photos, open it, touch and hold Dibs and tap Add Sticker. It then shows up in the emoji keyboard under Stickers, in Messages and most apps.</p>';
@@ -251,7 +471,7 @@
     panel.scrollTop = y;
     $('playBtn').hidden = S.mode === 'sticker';
     $('guideBtn').hidden = true;
-    var help = { sticker: 'Pick who and a pose. Save sticker makes a transparent PNG.', reaction: 'A short looping move. Save it as a GIF or a TikTok video.', phrase: 'Dibs taps each word on a cardboard VOICE board and the sentence builds up.' };
+    var help = { sticker: 'Pick who and a pose. Save sticker makes a transparent PNG.', reaction: 'A short looping move. Save it as a GIF or a TikTok video.', phrase: 'Dibs taps each word on a cardboard VOICE board and the sentence builds up.', checkin: 'Morning meeting. Dibs answers on a paper copy of the VOICE app screens.' };
     $('pvHelp').textContent = help[S.mode];
   }
   function paintWordChips() {
@@ -274,10 +494,11 @@
     else S[key] = val;
     if (key === 'kind') { S.color = 0; S.fine = null; }
     if (key === 'pose') S.fine = null;
-    if (key === 'board') refreshModel();
+    if (key === 'board') { refreshModel(); restartClock(); }
+    if (key === 'wordFilter') persist();
     persist();
-    if (key === 'shape' || key === 'bg') layoutStage();
-    if (key in LOOK_KEYS) refreshLook();
+    if (key === 'shape' || key === 'bg' || key === 'ciShape') layoutStage();
+    if (key in LOOK_KEYS || key === 'mode') { if (key === 'mode') { S.mode = val; if (val === 'phrase') refreshModel(); restartClock(); } refreshLook(); }
     if (key === 'move') restartClock();
     dirty = true;
   }
@@ -287,8 +508,11 @@
     if (b.id === 'btnSavePng') return savePng();
     if (b.id === 'btnMakeGif') return makeGif();
     if (b.id === 'btnMakeVideo') return makeVideo();
+    if (b.id === 'btnWhole') return makeWhole();
     var act = b.getAttribute('data-act');
     if (b.hasAttribute('data-set')) { setKey(b.getAttribute('data-set'), b.getAttribute('data-val')); renderPanel(); return; }
+    if (act && wordAct(act, b)) return;
+    if (act && act.indexOf('ci') === 0 && ciAct(act, b)) return;
     if (act === 'fine') { S.fineOpen = !S.fineOpen; persist(); renderPanel(); }
     else if (act === 'look') { poseValues().look = parseInt(b.getAttribute('data-val'), 10); S.pose = 'custom'; dirty = true; renderPanel(); }
     else if (act === 'holdopen') { S.holdOpen = !S.holdOpen; persist(); renderPanel(); }
@@ -300,12 +524,21 @@
     var el = e.target, key = el.getAttribute('data-in'); if (!key) return;
     if (key.indexOf('f.') === 0) { var f = poseValues(); f[key.slice(2)] = parseFloat(el.value); S.pose = 'custom'; dirty = true; persist(); return; }
     if (key === 'holdFind') { S.holdFind = el.value; var pos = el.selectionStart; renderPanel(); var n = $('panel').querySelector('[data-in="holdFind"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) {} } return; }
+    if (key === 'wordFind') { S.wordFind = el.value; persist(); var pl = $('pickList'); if (pl) pl.innerHTML = pickListHtml(); return; }
+    if (key.indexOf('ci.') === 0) { var ck = key.slice(3); S.ci[ck] = ck === 'year' || ck === 'temp' ? el.value.replace(/[^0-9-]/g, '') : el.value; if (ck === 'year' && !S.ci.year) S.ci.year = '0'; dirty = true; restartClock(); return; }
+    if (key === 'wlabel') { draft.label = el.value; return; }
+    if (key === 'setname') { setName = el.value; return; }
+    if (key === 'wfile') return;
     S[key] = el.value; persist();
     if (key === 'phrase') { refreshModel(); paintWordChips(); restartClock(); }
     dirty = true;
   }
   $('panel').addEventListener('click', onPanelClick);
   $('panel').addEventListener('input', onPanelInput);
+  $('panel').addEventListener('change', function (e) {
+    var el = e.target; if (el.getAttribute('data-in') !== 'wfile' || !el.files || !el.files[0]) return;
+    readPicture(el.files[0]).then(function (url) { draft.img = url; renderPanel(); }, function (er) { say(er.message, true); });
+  });
   $('modes').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || !b.getAttribute('data-mode')) return;
     S.mode = b.getAttribute('data-mode'); persist();
@@ -382,6 +615,12 @@
   function savePng() {
     if (!look) return say('Still drawing. Try again in a moment.', true);
     say('');
+    if (S.mode === 'checkin') {
+      var sw = 720, sh = tallNow() ? Math.round(sw * 16 / 9) : sw, cvc = document.createElement('canvas'); cvc.width = sw; cvc.height = sh;
+      renderAt(cvc, sw, sh, goodTime(), { still: true });
+      var tc = document.createElement('canvas'); tc.width = 540; tc.height = tallNow() ? 960 : 540; renderAt(tc, tc.width, tc.height, goodTime(), {});
+      return blobOf(cvc).then(function (b) { showResult({ kind: 'png', blob: b, type: 'image/png', ext: 'png', name: outName(), w: sw, h: sh, thumb: thumbOf(tc, 96), transparent: S.bg.checkin === 'none' }); });
+    }
     var size = S.pngSize, cv = paintSticker(size);
     var c618 = size === 618 ? cv : paintSticker(618), c512 = size === 512 ? cv : paintSticker(512);
     Promise.all([blobOf(cv), blobOf(c512), blobOf(c618)]).then(function (b) {
@@ -394,7 +633,8 @@
   function setProgress(p, text) { $('prBar').value = Math.round(p * 100); if (text) $('prText').textContent = text; }
   $('prCancel').addEventListener('click', function () { if (job) job.cancelled = true; });
 
-  function gifSize() { return S.shape === 'tall' ? { w: 480, h: 854 } : { w: S.gifSize, h: S.gifSize }; }
+  function outName() { return 'dibs-' + (S.mode === 'phrase' ? 'say-it' : (S.mode === 'checkin' ? 'check-in-' + S.ci.part + (S.ci.part === 'weather' ? '-' + S.ci.weather.replace(/ /g, '-') : '') : S.move)); }
+  function gifSize() { return tallNow() ? { w: 480, h: 854 } : { w: S.gifSize, h: S.gifSize }; }
   function makeGif() {
     if (!look || (S.mode === 'phrase' && (!model || !modelReady || !model.seq.length))) return say(S.mode === 'phrase' ? 'Type a phrase first.' : 'Still drawing. Try again in a moment.', true);
     say('');
@@ -413,7 +653,7 @@
     }).then(function (blob) {
       $('progressModal').hidden = true; job = null;
       var c2 = document.createElement('canvas'); c2.width = W; c2.height = H; renderAt(c2, W, H, goodTime(), { noShadow: tr });
-      showResult({ kind: 'gif', blob: blob, type: 'image/gif', ext: 'gif', name: 'dibs-' + (S.mode === 'phrase' ? 'say-it' : S.move), w: W, h: H, thumb: thumbOf(c2, 96), transparent: tr, frames: total });
+      showResult({ kind: 'gif', blob: blob, type: 'image/gif', ext: 'gif', name: outName(), w: W, h: H, thumb: thumbOf(c2, 96), transparent: tr, frames: total });
       if (wasPlaying) setPlaying(true);
     }, function (err) {
       $('progressModal').hidden = true; job = null; if (wasPlaying) setPlaying(true);
@@ -432,7 +672,7 @@
     if (!mime || !HTMLCanvasElement.prototype.captureStream) return say('This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true);
     if (!look || (S.mode === 'phrase' && (!model || !modelReady || !model.seq.length))) return say(S.mode === 'phrase' ? 'Type a phrase first.' : 'Still drawing. Try again in a moment.', true);
     say('');
-    var W = 1080, H = S.shape === 'tall' ? 1920 : 1080, dur = duration(), secs = Math.ceil(6 / dur) * dur;
+    var W = 1080, H = tallNow() ? 1920 : 1080, dur = duration(), secs = Math.ceil(6 / dur) * dur;
     var bg = S.bg[S.mode] === 'none' ? 'cream' : S.bg[S.mode];
     var out = document.createElement('canvas'); out.width = W; out.height = H;
     var octx = out.getContext('2d');
@@ -452,7 +692,7 @@
       var type = (rec.mimeType || mime).split(';')[0], blob = new Blob(chunks, { type: type }), ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
       if (!blob.size) return say('The video came out empty. Try again.', true);
       var c2 = document.createElement('canvas'); c2.width = 540; c2.height = H === 1920 ? 960 : 540; renderAt(c2, c2.width, c2.height, goodTime(), { bg: bg });
-      showResult({ kind: 'video', blob: blob, type: type, ext: ext, name: 'dibs-' + (S.mode === 'phrase' ? 'say-it' : S.move), w: W, h: H, thumb: thumbOf(c2, 96), transparent: false });
+      showResult({ kind: 'video', blob: blob, type: type, ext: ext, name: outName(), w: W, h: H, thumb: thumbOf(c2, 96), transparent: false });
     };
     var start = performance.now(), last = -1;
     rec.start();
@@ -510,6 +750,35 @@
     var b = e.target.closest('button'); if (!b || !b.getAttribute('data-rm')) return;
     tx('readwrite', function (st) { return st.delete(parseInt(b.getAttribute('data-rm'), 10)); }).then(function () { fillPack(); countPack(); });
   });
+
+  /* ---------- starter pack: 12 ready transparent stickers, made with the character, color and caption style picked now ---------- */
+  var STARTER = [['hi', 'wave', 2, 'Hi!'], ['thanks', 'thanks', 10, 'Thank you'], ['yes', 'yes', 3, 'Yes!'], ['no', 'no', 2, 'No'], ['love', 'love', 4, 'Love'], ['mad', 'mad', 3, 'Mad'],
+    ['sad', 'sad', 6, 'Sad'], ['sleepy', 'sleepy', 14, 'Sleepy'], ['lol', 'laugh', 2, 'LOL'], ['wow', 'surprised', 4, 'Wow!'], ['help', 'shrug', 8, 'Help!'], ['more', 'joy', 5, 'More!']];
+  function starterCanvas(lk, spec, size) {
+    var sc = SK.frameAt(spec[1], spec[2] / SK.FPS + 0.001, '', 'auto'), st = { outline: S.outline, edge: S.edge, shadow: S.shadow, backdrop: 'none' };
+    var plan = SK.planFor(lk, 'starter|' + spec[0] + '|' + S.captionStyle, [sc], { caption: spec[3], captionStyle: S.captionStyle });
+    var cv = document.createElement('canvas'); cv.width = cv.height = size;
+    SK.drawReactionFrame(cv, size, size, lk, sc, st, { plan: plan });
+    return cv;
+  }
+  function makeStarter() {
+    var btn = $('pkStarter'); btn.disabled = true;
+    var sel = { kind: S.kind, color: S.color, emote: '', hat: '', neck: '', hold: null, pointer: false };
+    return Promise.all([SK.loadLook(sel), SK.preloadEmotes(SK.moveEmotes())]).then(function (r) {
+      var lk = r[0], i = 0;
+      function next() {
+        if (i >= STARTER.length) return null;
+        var spec = STARTER[i++]; $('pkHelp').textContent = 'Making the starter pack: ' + i + ' of ' + STARTER.length + ', ' + spec[3];
+        var c512 = starterCanvas(lk, spec, 512), c618 = starterCanvas(lk, spec, 618);
+        return Promise.all([blobOf(c512), blobOf(c618)]).then(function (b) {
+          return packAdd({ kind: 'png', name: 'dibs-' + spec[0], ext: 'png', type: 'image/png', w: 618, h: 618, thumb: thumbOf(c512, 96), blob: b[1], png512: b[0], png618: b[1] });
+        }).then(next);
+      }
+      return next();
+    }).then(function () { btn.disabled = false; $('pkHelp').textContent = 'The 12 starter stickers are in your pack: hi, thanks, yes, no, love, mad, sad, sleepy, LOL, wow, help and more. Export makes one zip with the sizes each app wants.'; countPack(); fillPack(); },
+      function (e) { btn.disabled = false; say('Could not make the starter pack: ' + (e && e.message || e), true); });
+  }
+  $('pkStarter').addEventListener('click', makeStarter);
   var HOWTO = [
     'DIBS Stickers pack',
     '',
@@ -577,7 +846,7 @@
   });
 
   /* ---------- go ---------- */
-  window.SKUI = { state: S, set: function (k, v) { setKey(k, v); renderAll(); }, ready: false, renderAt: renderAt, duration: duration, look: function () { return look; }, model: function () { return model; }, modelReady: function () { return modelReady; }, refreshLook: refreshLook, refreshModel: refreshModel };
+  window.SKUI = { starter: makeStarter, ciModel: ciModelFor, state: S, set: function (k, v) { setKey(k, v); renderAll(); }, ready: false, renderAt: renderAt, duration: duration, look: function () { return look; }, model: function () { return model; }, modelReady: function () { return modelReady; }, refreshLook: refreshLook, refreshModel: refreshModel };
   renderAll();
   refreshModel();
   (DP.fontReady ? DP.fontReady() : Promise.resolve()).then(refreshLook).then(function () {

@@ -38,6 +38,33 @@ var SIZE = parseInt(process.argv[3] || '160', 10);
     }
     return out;
   }, SIZE);
+  // the check-in clips: every answer starts and ends on the same title card, so the loop joins; same two tests
+  var res2 = await page.evaluate(async function (SIZE) {
+    var U = window.SKUI, out = [], cases = [], i;
+    var W = SIZE, H = Math.round(SIZE * 16 / 9);
+    U.set('mode', 'checkin'); U.state.ciShape = 'tall'; U.state.bg.checkin = 'classroom'; U.state.eyes = 'auto';
+    await U.refreshLook(); await new Promise(function (r) { setTimeout(r, 150); });
+    [1, 3, 6, 0].forEach(function (d) { cases.push({ part: 'day', dow: d }); });
+    [0, 5, 11].forEach(function (m) { cases.push({ part: 'month', month: m }); });
+    cases.push({ part: 'year', year: '2026' }); cases.push({ part: 'year', year: '1999' });
+    SK.CI_WEATHER.forEach(function (w) { cases.push({ part: 'weather', weather: w[0] }); });
+    [['95', 'F'], ['72', 'F'], ['50', 'F'], ['20', 'F'], ['30', 'C']].forEach(function (t) { cases.push({ part: 'temp', temp: t[0], unit: t[1] }); });
+    cases.push({ part: 'attend', name: '' }); cases.push({ part: 'attend', name: 'Sam' });
+    var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    var ctx = cv.getContext('2d', { willReadFrequently: true });
+    function grab(f) { U.renderAt(cv, W, H, f / SK.FPS + 0.001, null); return ctx.getImageData(0, 0, W, H).data; }
+    function diff(a, b) { var n = 0, k; for (k = 0; k < a.length; k += 4) { if (Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) + Math.abs(a[k + 3] - b[k + 3]) > 24) n++; } return n; }
+    for (i = 0; i < cases.length; i++) {
+      var c = cases[i], k2;
+      U.state.ci = Object.assign(SK.ciDefaults(new Date()), c);
+      var n = Math.round(U.duration() * SK.FPS), first = grab(0), wrap = grab(n), last = grab(n - 1), maxStep = 0, prev = first, f, d;
+      for (f = 1; f < n; f++) { var cur = grab(f); d = diff(prev, cur); if (d > maxStep) maxStep = d; prev = cur; }
+      var seam = diff(last, first), same = diff(first, wrap), label = c.part + (c.weather ? ' ' + c.weather : (c.temp ? ' ' + c.temp + c.unit : (c.dow !== undefined ? ' day ' + c.dow : (c.month !== undefined ? ' month ' + c.month : (c.year ? ' ' + c.year : (c.name !== undefined ? ' name "' + c.name + '"' : ''))))));
+      out.push({ kind: 'check-in', move: label, frames: n, same: same, seam: seam, maxStep: maxStep, ok: same === 0 && seam <= Math.max(maxStep * 1.25, W * H * 0.0025) });
+    }
+    return out;
+  }, SIZE);
+  res = res.concat(res2);
   await browser.close();
   if (process.argv.indexOf('--verbose') > 0) res.slice().sort(function (a, b) { return b.seam / (b.maxStep || 1) - a.seam / (a.maxStep || 1); }).slice(0, 12).forEach(function (r) { console.log(r.kind, r.move, 'seam', r.seam, 'max step', r.maxStep); });
   var bad = res.filter(function (r) { return !r.ok; });
