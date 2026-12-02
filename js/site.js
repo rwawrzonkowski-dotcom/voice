@@ -95,7 +95,7 @@
       NAV_B.map(function (n) { return link(n, true); }).join('');
     bar.className = 'bar';
     bar.innerHTML = '<nav class="wrap" aria-label="Main">' +
-      '<a class="logo" href="' + (ROOT || 'index.html') + '"' + (here === 'index.html' ? ' aria-label="V.O.I.C.E. (say hello)"' : ' aria-label="V.O.I.C.E. home"') + '>' + LOGO + '<span class="lt">V.O.I.C.E.</span></a>' +
+      '<a class="logo" href="' + (ROOT || 'index.html') + '"' + (here === 'index.html' ? ' aria-label="V.O.I.C.E. (say hello)"' : ' aria-label="V.O.I.C.E. home"') + '>' + LOGO + '<span class="lt">V.O.I.C.E.</span><span class="tm" aria-hidden="true">™</span></a>' +
       '<div class="links" id="site-menu">' + links + '</div><span id="bar-egg"></span>' +
       '<a class="go" href="' + esc(APP) + '">Open V.O.I.C.E.</a>' +
       '<button type="button" class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="site-menu">Menu</button></nav>';
@@ -154,6 +154,7 @@
       '<br>All emojis designed by <a href="https://openmoji.org/"' + X + '>OpenMoji</a> – the open-source emoji and icon project. License: <a href="https://creativecommons.org/licenses/by-sa/4.0/"' + X + '>CC BY-SA 4.0</a>.' +
       '<br>Fonts: Lexend, Atkinson Hyperlegible and OpenDyslexic, all under the SIL Open Font License (OpenDyslexic is used unmodified; its Reserved Font Name is kept).' +
       '<br>Dibs the pigeon, V.O.I.C.E.’s mascot, Wacker the falcon and the V.O.I.C.E. logo are original drawings, © 2026 Richard Wawrzonkowski, all rights reserved.' +
+      '<br>V.O.I.C.E.™, Variable Output for Individualized Communication and Expression™, Find your V.O.I.C.E.!™, VOICE Pro™, Dibs™ and the V.O.I.C.E. logos™ are trademarks of Richard Wawrzonkowski.' +
       '<br>This site shows some symbols dimmed or recolored. <a href="' + ROOT + 'about.html#credits">All credits and licenses</a></div>' +
       '<div><strong>Please note</strong><br>V.O.I.C.E. supports, but doesn’t replace, an AAC assessment by a speech-language pathologist or team. It is not speech-language therapy. Using this site doesn’t make you a client.' +
       '<br>Not affiliated with or endorsed by Apple, Project Core, Mulberry Symbols or OpenMoji. iPad and Safari are trademarks of Apple Inc.</div></div>';

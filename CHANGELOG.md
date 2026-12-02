@@ -2,6 +2,19 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-01: Trademarks
+
+Richard claimed V.O.I.C.E., Variable Output for Individualized Communication and Expression, Find your V.O.I.C.E.!, VOICE Pro, Dibs and the V.O.I.C.E. logos as trademarks (decided in the app's session, Beta 3.52/3.53). Rule: every logo shown as a logo carries ™; tiny icons (browser tab, Home Screen) don't. Not legal advice; the attorney checks before the App Store.
+
+- `img/logo/*-tm.svg`: ™ versions of every logo, copied from the app repo's `tools/logo/` (226×200; the ™ sits at the upper right).
+- Menu bar: small ™ after the name (after the pigeon icon on phones, where the name is hidden). Hidden from screen readers.
+- Home: ™ logos in the hero and ™ after the full name. About: ™ logo, "About V.O.I.C.E.™", the trademark line in the credits section, and a What's new line.
+- Footer on every page: "V.O.I.C.E.™, Variable Output for Individualized Communication and Expression™, Find your V.O.I.C.E.!™, VOICE Pro™, Dibs™ and the V.O.I.C.E. logos™ are trademarks of Richard Wawrzonkowski." Shorter version in the no-JavaScript footers.
+- `LICENSE`: trademark paragraph (matches the app's). `NOTICE.md`: trademark line and a note on the `-tm` files.
+- Link preview card `img/og-card.png`: ™ logo and ™ after the name; `og:image` links now carry `?v=20261201a` so Facebook fetches the new card.
+- Guide videos: end cards re-rendered with the ™ logo and ™ after the name (last scene only; captions, posters and lengths unchanged).
+- `.mark` logo images now size by height (the ™ files are wider). Version `?v=20261201a`.
+
 ## 2026-11-28: Movie Maker easier phone editing and two of the same character
 
 - Simple mode on phones: the key list is hidden until you tap Keys in the play row (remembered on the device). A slim time bar under the play row still lets you drag through the shot.

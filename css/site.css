@@ -357,13 +357,13 @@ footer strong{color:var(--ink)}
 @media (hover:hover){.th-dark .under .seg .pill:not([aria-pressed=true]):hover,.th-cvi .under .seg .pill:not([aria-pressed=true]):hover,.th-dim .under .seg .pill:not([aria-pressed=true]):hover{background:rgba(255,255,255,.2);color:var(--hink)}}
 
 /* Full logo (img/logo): 48px and up only; the bar uses the one-pigeon icon */
-.mark{display:block;width:112px;height:112px;margin:0 0 14px}
+.mark{display:block;width:auto;height:112px;margin:0 0 14px}
 .hero .mark{margin-bottom:18px}
-.pagehead .mark{width:96px;height:96px;margin:0 0 16px}
+.pagehead .mark{width:auto;height:96px;margin:0 0 16px}
 .mark-dark{display:none}
 .th-dark .mark-lt,.th-cvi .mark-lt,.th-dim .mark-lt{display:none}
 .th-dark .mark-dark,.th-cvi .mark-dark,.th-dim .mark-dark{display:block}
-@media (max-width:600px){.mark,.hero .mark{width:72px;height:72px;margin-bottom:10px}.pagehead .mark{width:72px;height:72px}}
+@media (max-width:600px){.mark,.hero .mark{width:auto;height:72px;margin-bottom:10px}.pagehead .mark{width:auto;height:72px}}
 /* Home hero: the full name above the headline */
 .fullname{margin:0 0 10px;font-family:Lexend,system-ui,sans-serif;font-size:17px;color:#6b5f3a}
 /* Dark board looks (High contrast, CVI, Dim): nothing may stay dark purple or brown on the dark hero/bar */
@@ -381,3 +381,8 @@ footer strong{color:var(--ink)}
 /* Get started: "Step 2 of 5" at the top of each step */
 .step .step-of{margin:0 0 4px;font-family:Lexend,system-ui,sans-serif;font-size:16px;font-weight:700;color:var(--soft)}
 .btn[aria-disabled=true]{opacity:.45;cursor:default;transform:none}
+
+/* Trademark sign (Dec 1, 2026): small, raised, hidden from screen readers in markup */
+.tm{font-size:.5em;vertical-align:super;line-height:0;margin-left:1px;font-weight:700;letter-spacing:0}
+.logo .tm{align-self:flex-start;margin:6px 0 0 -9px;font-size:11px;vertical-align:baseline;line-height:1;color:var(--hink)}
+h1 .tm{font-size:.4em;vertical-align:.9em}
