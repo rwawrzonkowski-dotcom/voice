@@ -321,48 +321,6 @@
     if (act === 'citoday') { var keep = S.ci.part, nm = S.ci.name; S.ci = SK.ciDefaults(new Date()); S.ci.part = keep; S.ci.name = nm; ciChanged(); return true; }
     return false;
   }
-  /* the whole check-in: the six answers one after the other in one 9 by 16 video, recorded as it plays */
-  function makeWhole() {
-    var mime = pickMime();
-    if (!mime || !HTMLCanvasElement.prototype.captureStream) return say('This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true);
-    if (!look) return say('Still drawing. Try again in a moment.', true);
-    say('');
-    var W = 1080, H = 1920, models = SK.CI_PARTS.map(function (p) { return ciModelFor(p[0]); }), segs = [], total = 0;
-    models.forEach(function (m, i) { var n = SK.ciFrames(m), from = i ? 3 : 0; segs.push({ m: m, from: from, n: n, at: total }); total += n - from; });
-    var secs = total / SK.FPS, out = document.createElement('canvas'); out.width = W; out.height = H;
-    var octx = out.getContext('2d'), cache = document.createElement('canvas'); cache.width = W; cache.height = H;
-    var wasPlaying = playing; setPlaying(false);
-    job = { cancelled: false };
-    showProgress('Making the whole check-in', 'Six answers, about ' + Math.round(secs) + ' seconds. It records as it plays, so keep this page open.');
-    var st = styleFor({ bg: S.bg.checkin === 'none' ? 'classroom' : S.bg.checkin });
-    var stream = out.captureStream(30), chunks = [], rec;
-    try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000 }); } catch (e) { try { rec = new MediaRecorder(stream); } catch (e2) { $('progressModal').hidden = true; return say('This browser could not start the recorder.', true); } }
-    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
-    var done = false;
-    rec.onstop = function () {
-      if (done) return; done = true;
-      $('progressModal').hidden = true;
-      var cancelled = job && job.cancelled; job = null; if (wasPlaying) setPlaying(true);
-      if (cancelled) return;
-      var type = (rec.mimeType || mime).split(';')[0], blob = new Blob(chunks, { type: type }), ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
-      if (!blob.size) return say('The video came out empty. Try again.', true);
-      var c2 = document.createElement('canvas'); c2.width = 540; c2.height = 960; drawCheckinFrame(c2, 540, 960, models[3], Math.round(SK.ciGoodTime(models[3]) * SK.FPS), st);
-      showResult({ kind: 'video', blob: blob, type: type, ext: ext, name: 'dibs-whole-check-in', w: W, h: H, thumb: thumbOf(c2, 96), transparent: false, frames: total });
-    };
-    var start = performance.now(), last = -1;
-    rec.start();
-    (function loop() {
-      var el = (performance.now() - start) / 1000;
-      if (job && job.cancelled || el >= secs) { try { rec.stop(); } catch (e) {} return; }
-      var gf = Math.min(total - 1, Math.floor(el * SK.FPS + 1e-6)), i2 = 0;
-      while (i2 < segs.length - 1 && gf >= segs[i2 + 1].at) i2++;
-      if (gf !== last) { var sg = segs[i2]; drawCheckinFrame(cache, W, H, sg.m, sg.from + (gf - sg.at), st); last = gf; }
-      octx.drawImage(cache, 0, 0);
-      setProgress(el / secs);
-      setTimeout(loop, 16);
-    })();
-  }
-
   var HOLD_COSTUMES = ['stick', 'football'];
   function panelHtml(p) {
     var def = DP.PUPPETS[S.kind], m = S.mode, h = '';
@@ -661,50 +619,110 @@
     });
   }
 
+  /* ---------- video: one exporter for every video (reaction, say it, check-in, whole check-in) ----------
+     Where the browser has WebCodecs (Safari 16.4+, Chrome, Edge) js/sk-mp4.js draws every frame itself at exactly 30 a second and writes a clean H.264 .mp4
+     (no real-time waiting). Otherwise the old recorder is used, driven by hand at a steady 30 frames a second. */
   function pickMime() {
     if (!window.MediaRecorder) return '';
     var list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
     for (var i = 0; i < list.length; i++) { try { if (MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) {} }
     return '';
   }
+  function canMakeVideo() { return !!(SK.mp4 && SK.mp4.supported()) || !!(pickMime() && HTMLCanvasElement.prototype.captureStream); }
+  /* o: { W, H, secs, name, prep(i30, cache) draws the picture of frame i30 into cache, reset(), thumb() canvas, extra, wasPlaying } */
+  function exportVideo(o) {
+    var W = o.W, H = o.H, n = Math.round(o.secs * 30), cache = document.createElement('canvas'); cache.width = W; cache.height = H;
+    var wasPlaying = playing; setPlaying(false);
+    job = { cancelled: false };
+    function finishUi() { $('progressModal').hidden = true; var c = job && job.cancelled; job = null; if (wasPlaying) setPlaying(true); return c; }
+    function deliver(blob, type, ext) {
+      var res = { kind: 'video', blob: blob, type: type, ext: ext, name: o.name, w: W, h: H, thumb: thumbOf(o.thumb(), 96), transparent: false };
+      for (var k in o.extra) res[k] = o.extra[k];
+      showResult(res);
+    }
+    function recorder(why) {
+      var mime = pickMime();
+      if (!mime || !HTMLCanvasElement.prototype.captureStream) { finishUi(); return say(why || 'This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true); }
+      showProgress(o.title, W + ' by ' + H + ', about ' + Math.round(o.secs) + ' seconds. It records as it plays, so keep this page open.');
+      var out = document.createElement('canvas'); out.width = W; out.height = H;
+      var octx = out.getContext('2d', { alpha: false }), stream, track, chunks = [], rec, manual = false;
+      try { stream = out.captureStream(0); track = stream.getVideoTracks()[0]; manual = !!(track && track.requestFrame); } catch (e) {}
+      if (!manual) stream = out.captureStream(30);
+      try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000 }); } catch (e) { try { rec = new MediaRecorder(stream); } catch (e2) { finishUi(); return say('This browser could not start the recorder.', true); } }
+      rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+      var done = false;
+      rec.onstop = function () {
+        if (done) return; done = true;
+        if (finishUi()) return;
+        var type = (rec.mimeType || mime).split(';')[0], blob = new Blob(chunks, { type: type }), ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+        if (!blob.size) return say('The video came out empty. Try again.', true);
+        deliver(blob, type, ext);
+      };
+      o.reset();
+      var start = performance.now(), idx = 0;
+      rec.start();
+      (function loop() {
+        var el = (performance.now() - start) / 1000;
+        if (job && job.cancelled || el >= o.secs) { try { rec.stop(); } catch (e) {} return; }
+        idx = Math.min(n - 1, Math.floor(el * 30 + 1e-6));            /* a steady 30 a second: the picture follows the clock */
+        o.prep(idx, cache); octx.drawImage(cache, 0, 0);
+        if (manual) { try { track.requestFrame(); } catch (e) {} }
+        setProgress(el / o.secs);
+        setTimeout(loop, Math.max(0, start + (idx + 1) * 1000 / 30 - performance.now()));
+      })();
+    }
+    if (!(SK.mp4 && SK.mp4.supported())) return recorder();
+    showProgress(o.title, W + ' by ' + H + ', about ' + Math.round(o.secs) + ' seconds, 30 frames a second. Keep this page open.');
+    o.reset();
+    SK.mp4.encode({
+      width: W, height: H, frames: n,
+      draw: function (i, ctx) { o.prep(i, cache); ctx.drawImage(cache, 0, 0); },
+      onProgress: function (p) { setProgress(p); },
+      isCancelled: function () { return job.cancelled; }
+    }).then(function (r) {
+      if (finishUi()) return;
+      deliver(r.blob, 'video/mp4', 'mp4');
+    }, function (err) {
+      if (err && err.code === 'cancelled') { finishUi(); return; }
+      try { console.warn('MP4 export fell back to the recorder:', err && err.message || err); } catch (e) {}
+      if (job && job.cancelled) { finishUi(); return; }
+      recorder();
+    });
+  }
   function makeVideo() {
-    var mime = pickMime();
-    if (!mime || !HTMLCanvasElement.prototype.captureStream) return say('This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true);
+    if (!canMakeVideo()) return say('This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true);
     if (!look || (S.mode === 'phrase' && (!model || !modelReady || !model.seq.length))) return say(S.mode === 'phrase' ? 'Type a phrase first.' : 'Still drawing. Try again in a moment.', true);
     say('');
     var W = 1080, H = tallNow() ? 1920 : 1080, dur = duration(), secs = Math.ceil(6 / dur) * dur;
-    var bg = S.bg[S.mode] === 'none' ? 'cream' : S.bg[S.mode];
-    var out = document.createElement('canvas'); out.width = W; out.height = H;
-    var octx = out.getContext('2d');
-    var cache = document.createElement('canvas'); cache.width = W; cache.height = H;
-    var wasPlaying = playing; setPlaying(false);
-    job = { cancelled: false };
-    showProgress('Making your video', W + ' by ' + H + ', about ' + Math.round(secs) + ' seconds. It records as it plays, so keep this page open.');
-    var stream = out.captureStream(30), chunks = [], rec;
-    try { rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8000000 }); } catch (e) { try { rec = new MediaRecorder(stream); } catch (e2) { $('progressModal').hidden = true; return say('This browser could not start the recorder.', true); } }
-    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
-    var done = false;
-    rec.onstop = function () {
-      if (done) return; done = true;
-      $('progressModal').hidden = true;
-      var cancelled = job && job.cancelled; job = null; if (wasPlaying) setPlaying(true);
-      if (cancelled) return;
-      var type = (rec.mimeType || mime).split(';')[0], blob = new Blob(chunks, { type: type }), ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
-      if (!blob.size) return say('The video came out empty. Try again.', true);
-      var c2 = document.createElement('canvas'); c2.width = 540; c2.height = H === 1920 ? 960 : 540; renderAt(c2, c2.width, c2.height, goodTime(), { bg: bg });
-      showResult({ kind: 'video', blob: blob, type: type, ext: ext, name: outName(), w: W, h: H, thumb: thumbOf(c2, 96), transparent: false });
-    };
-    var start = performance.now(), last = -1;
-    rec.start();
-    (function loop() {
-      var el = (performance.now() - start) / 1000;
-      if (job && job.cancelled || el >= secs) { try { rec.stop(); } catch (e) {} return; }
-      var t = el % dur, f = Math.floor(t * SK.FPS + 1e-6);
-      if (f !== last) { renderAt(cache, W, H, t, { bg: bg, popT: el < dur ? t : undefined }); last = f; }
-      octx.drawImage(cache, 0, 0);
-      setProgress(el / secs);
-      setTimeout(loop, 16);
-    })();
+    var bg = S.bg[S.mode] === 'none' ? 'cream' : S.bg[S.mode], last = -1;
+    exportVideo({
+      W: W, H: H, secs: secs, name: outName(), title: 'Making your video', extra: {},
+      reset: function () { last = -1; },
+      prep: function (i, cache) {
+        var el = i / 30, t = el % dur, f = Math.floor(t * SK.FPS + 1e-6);     /* the poses step 12 a second, the video runs at 30 */
+        if (f !== last) { renderAt(cache, W, H, t, { bg: bg, popT: el < dur ? t : undefined }); last = f; }
+      },
+      thumb: function () { var c2 = document.createElement('canvas'); c2.width = 540; c2.height = H === 1920 ? 960 : 540; renderAt(c2, c2.width, c2.height, goodTime(), { bg: bg }); return c2; }
+    });
+  }
+  /* the whole check-in: the six answers one after the other in one 9 by 16 video */
+  function makeWhole() {
+    if (!canMakeVideo()) return say('This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true);
+    if (!look) return say('Still drawing. Try again in a moment.', true);
+    say('');
+    var W = 1080, H = 1920, models = SK.CI_PARTS.map(function (p) { return ciModelFor(p[0]); }), segs = [], total = 0;
+    models.forEach(function (m, i) { var n = SK.ciFrames(m), from = i ? 3 : 0; segs.push({ m: m, from: from, n: n, at: total }); total += n - from; });
+    var secs = total / SK.FPS, st = styleFor({ bg: S.bg.checkin === 'none' ? 'classroom' : S.bg.checkin }), last = -1;
+    exportVideo({
+      W: W, H: H, secs: secs, name: 'dibs-whole-check-in', title: 'Making the whole check-in', extra: { frames: total },
+      reset: function () { last = -1; },
+      prep: function (i, cache) {
+        var gf = Math.min(total - 1, Math.floor(i / 30 * SK.FPS + 1e-6)), i2 = 0;
+        while (i2 < segs.length - 1 && gf >= segs[i2 + 1].at) i2++;
+        if (gf !== last) { var sg = segs[i2]; drawCheckinFrame(cache, W, H, sg.m, sg.from + (gf - sg.at), st); last = gf; }
+      },
+      thumb: function () { var c2 = document.createElement('canvas'); c2.width = 540; c2.height = 960; drawCheckinFrame(c2, 540, 960, models[3], Math.round(SK.ciGoodTime(models[3]) * SK.FPS), st); return c2; }
+    });
   }
 
   /* ---------- the pack (IndexedDB), and its zip ---------- */
