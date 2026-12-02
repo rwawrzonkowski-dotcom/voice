@@ -2,6 +2,15 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-02: DIBS Stickers round 2
+
+- Backdrops: the L on its tracks, Lakefront, Skyline at dusk and a Classroom calendar wall, all flat cut paper (`js/sk-backdrops.js`). Caption styles: paper label, L station sign, torn tape strip.
+- Starter pack button: 12 ready transparent stickers (hi, thanks, yes, no, love, mad, sad, sleepy, LOL, wow, help, more) go into the pack and its zip.
+- Say it on the app: new staging (tablet raised to use the whole frame, the character stands below or beside it and points with a long paper pointer, so no tile is covered).
+- Extra words for Say it: searchable Add words picker over the 45 board words and all 88 app symbols, own word tiles (typed word, word-type color, optional picture from the device kept in this browser), board size Small 12, Medium 24, Full 45 or Only my words, saved word sets.
+- New fourth mode Check-in: the character answers the morning meeting questions on a paper copy of the VOICE app screens (words and tile colors copied from the Days, Months and Weather screens), with an animation for each answer: Day (tear-off calendar), Month (wall calendar flips), Year (odometer), Weather (12 scenes), Temperature (thermometer) and Attendance (pocket chart, typed name). GIF, video and picture for each, and a Whole check-in video of all six. `tools/check-loops.js` checks the check-in loops too.
+- Cache bumped to v16.
+
 ## 2026-12-02: DIBS Stickers polish
 
 - Auto-fit: the whole sticker (every pose of a loop, emote, bubble, caption, outline, cardboard edge, shadow) is measured and fitted to about 85 percent of the frame for every character, pose and move, in the preview and in every export. Nothing is clipped.
