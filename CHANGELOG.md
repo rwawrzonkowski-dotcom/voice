@@ -2,6 +2,13 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-02: DIBS Stickers video export for TikTok and Instagram
+
+- New `photo-mode/js/sk-mp4.js`, used for every video export (reaction, Say it, check-in and whole check-in): where `VideoEncoder` exists the page renders each frame itself at exactly 30 frames a second (no real-time recording) and writes a standard faststart MP4 with its own muxer: H.264 Main@4.0 (falls back to Baseline or High), yuv420p limited range with BT.709 colour tags, constant 1/30 s spacing, keyframe every second, about 8 Mbps. A silent AAC-LC stereo track is added when `AudioEncoder` can do AAC; otherwise video only.
+- Without `VideoEncoder` the old MediaRecorder path is kept, but now driven with `requestFrame()` at a steady 30 frames a second.
+- Fixes MP4s that played on an iPhone but were not accepted properly by TikTok and Instagram (full range yuvj420p, about 4.6 fps, irregular timestamps). Shapes and layouts are unchanged.
+- Added to the service worker and the standalone build. Cache bumped to v17.
+
 ## 2026-12-02: DIBS Stickers round 2
 
 - Backdrops: the L on its tracks, Lakefront, Skyline at dusk and a Classroom calendar wall, all flat cut paper (`js/sk-backdrops.js`). Caption styles: paper label, L station sign, torn tape strip.
