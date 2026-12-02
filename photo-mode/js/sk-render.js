@@ -1,16 +1,21 @@
 /* DIBS Stickers: the 2D cardboard renderer.
-   Draws the photo mode characters, emotes, costumes, tiles and a tablet as flat paper cutouts on a plain canvas:
-   a brown corrugated cardboard edge under a white die-cut, then the drawing, brass brads, and a hard offset paper shadow.
+   Draws the photo mode characters, emotes, costumes, tiles and a tablet as flat paper cutouts on a plain canvas.
+   A character is composed first (every part, the eyes, the brads, what it wears and holds), then it gets ONE white die-cut and ONE
+   corrugated cardboard edge, offset down and to the right like a card lit from the top left, with a hard offset paper shadow.
    No 3D, no blur, no glow. Everything here is a pure function of the scene it is given. */
 (function () {
   'use strict';
   var SK = window.SK = window.SK || {};
   var DP = window.DP, A = window.DIBS_ASSETS;
   var M = 28, D2R = Math.PI / 180;
-  var INK = '#2a2350', CARD = '#b88a5a', CARD_DARK = '#8f6a40', CARD_BACK = '#e6dcc4', PAPER = '#fffdf8', CREAM = '#fbf6ea';
+  var INK = '#2a2350', CARD = '#c99a63', CARD_DARK = '#8f6a40', CARD_BACK = '#e6dcc4', PAPER = '#fffdf8', CREAM = '#fbf6ea';
   var FONT = 'Lexend, "Atkinson Hyperlegible", system-ui, sans-serif';
-  SK.INK = INK; SK.FONT = FONT;
+  SK.INK = INK; SK.FONT = FONT; SK.CARD = CARD;
   SK.TYPE_COLORS = { people: '#fff3a8', action: '#c9edc2', describing: '#c6e0f7', place: '#c6e0f7', question: '#e0d0f3', social: '#f9cddd', category: '#fddcb2' };
+
+  /* One ink weight scale for everything in a frame, in units of the art (the characters are drawn with a 3 unit outline,
+     2 to 2.4 unit details and 1.4 unit fine lines). u = pixels per art unit in this frame. */
+  SK.inkScale = function (u) { return { fine: 1.4 * u, mid: 2 * u, heavy: 3 * u, drop: 1.25 * u }; };
 
   /* ---------- small canvas helpers ---------- */
   var pool = {};
@@ -18,7 +23,7 @@
   function work(key, w, h) {
     var c = pool[key];
     if (!c) c = pool[key] = document.createElement('canvas');
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else c.getContext('2d').clearRect(0, 0, w, h);
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } else { var x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, w, h); }
     return c;
   }
   SK.workCanvas = work;
@@ -32,17 +37,18 @@
     for (var k = -h; k < w + h; k += step) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.stroke(); }
     c.restore();
   }
+  function lerp(a, b, k) { return a + (b - a) * k; }
 
-  /* ---------- cutouts: art + white die-cut + cardboard edge + card back ---------- */
+  /* ---------- cutouts: the drawing and a flat card back ---------- */
   function makeCut(prep) {
-    var cw = prep.cw, ch = prep.ch;
-    var edge = mk(cw, ch), e = edge.getContext('2d');
-    e.drawImage(prep.sil, 0, 0);
-    e.globalCompositeOperation = 'source-in'; e.fillStyle = CARD; e.fillRect(0, 0, cw, ch);
-    e.globalCompositeOperation = 'source-atop'; stripes(e, cw, ch, 24, 8, CARD_DARK);
-    var back = mk(cw, ch), b = back.getContext('2d');
-    b.drawImage(prep.sil, 0, 0); b.globalCompositeOperation = 'source-in'; b.fillStyle = CARD_BACK; b.fillRect(0, 0, cw, ch);
-    return { art: prep.art, sil: prep.sil, edge: edge, back: back, cw: cw, ch: ch, aspect: prep.aspect };
+    var cw = prep.cw, ch = prep.ch, art = prep.art, k, a, rad = 14;
+    var ring = mk(cw, ch), b = ring.getContext('2d');
+    for (k = 0; k < 24; k++) { a = k / 24 * 6.2832; b.drawImage(art, Math.cos(a) * rad, Math.sin(a) * rad); }
+    b.globalCompositeOperation = 'source-in'; b.fillStyle = INK; b.fillRect(0, 0, cw, ch);
+    var flat = mk(cw, ch), g = flat.getContext('2d');
+    g.drawImage(art, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = CARD_BACK; g.fillRect(0, 0, cw, ch);
+    b.globalCompositeOperation = 'source-over'; b.drawImage(flat, 0, 0);
+    return { art: art, back: ring, cw: cw, ch: ch, aspect: prep.aspect };
   }
   var cutCache = {};
   SK.cut = function (svg, square) {
@@ -50,24 +56,14 @@
     if (!cutCache[key]) cutCache[key] = DP.prepArt(svg, square ? { square: true } : {}).then(makeCut);
     return cutCache[key];
   };
-  /* Draw a cutout whose art box (the drawing without its margin) is w x h, centered on x,y in the current units.
-     o.edge = px offset of the cardboard edge in output pixels (0 = flat), o.back = show the card back, o.rot degrees */
+  /* Draw a cutout whose art box (the drawing without its margin) is w x h, centered on x,y in the current units. o.rot degrees, o.back shows the card back. */
   function drawCut(ctx, cut, x, y, w, h, o) {
     o = o || {};
     ctx.save();
     ctx.translate(x, y);
     if (o.rot) ctx.rotate(o.rot * D2R);
     ctx.scale(w / (cut.cw - 2 * M), h / (cut.ch - 2 * M));
-    if (o.edge) {
-      var m = ctx.getTransform();
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, o.edge, o.edge);
-      ctx.transform(m.a, m.b, m.c, m.d, m.e, m.f);
-      ctx.drawImage(cut.edge, -cut.cw / 2, -cut.ch / 2);
-      ctx.restore();
-    }
-    if (o.back) ctx.drawImage(cut.back, -cut.cw / 2, -cut.ch / 2);
-    else { ctx.drawImage(cut.sil, -cut.cw / 2, -cut.ch / 2); ctx.drawImage(cut.art, -cut.cw / 2, -cut.ch / 2); }
+    ctx.drawImage(o.back ? cut.back : cut.art, -cut.cw / 2, -cut.ch / 2);
     ctx.restore();
   }
   SK.drawCut = drawCut;
@@ -82,17 +78,18 @@
   };
   SK.symbolReady = function (name) { return symImgs[name] || null; };
 
-  /* sel = {kind, color, emote, hat, neck, hold: {t:'costume'|'symbol', id}}  ->  promise of a look */
+  /* sel = {kind, color, emote, hat, neck, hold: {t:'costume'|'symbol', id}, pointer}  ->  promise of a look */
   SK.loadLook = function (sel) {
     var def = DP.PUPPETS[sel.kind], ci = sel.color || 0;
     if (def.colors && ci >= def.colors.length) ci = 0;
     var svgs = def.make(ci);
-    var look = { sel: sel, kind: sel.kind, def: def, parts: {}, emote: null, hat: null, neck: null, hold: null, lid: lidColorFor(sel, def, svgs) };
+    var look = { sel: sel, kind: sel.kind, def: def, parts: {}, emote: null, hat: null, neck: null, hold: null, pointer: null, lid: lidColorFor(sel, def, svgs), plans: {} };
     var jobs = def.parts.map(function (id) { return SK.cut(svgs[id], true).then(function (c) { look.parts[id] = c; }); });
     function opt(svg, square, key) { return SK.cut(svg, square).then(function (c) { look[key] = c; }, function () { look[key] = null; }); }
     if (sel.emote) { var ei = DP.emoteInfo(sel.emote); if (ei) jobs.push(opt(ei.svg, true, 'emote')); }
     if (sel.hat && A.costumes[sel.hat]) jobs.push(opt(A.costumes[sel.hat], false, 'hat'));
     if (sel.neck && A.costumes[sel.neck]) jobs.push(opt(A.costumes[sel.neck], false, 'neck'));
+    if (sel.pointer && A.costumes.stick) jobs.push(opt(A.costumes.stick, false, 'pointer'));
     if (sel.hold) {
       if (sel.hold.t === 'costume' && A.costumes[sel.hold.id]) jobs.push(opt(A.costumes[sel.hold.id], false, 'hold'));
       else if (sel.hold.t === 'symbol' && A.symbols[sel.hold.id]) jobs.push(opt(A.symbols[sel.hold.id], false, 'hold'));
@@ -144,23 +141,54 @@
     else if (id === 'legs') ctx.scale(1, 1 + pose.hop * 0.15);
     ctx.translate(-pv[0], -pv[1]);
   }
+  /* the transform of the whole body: base point at lay.cx, lay.by; lay.u pixels to one art unit */
+  function bodyXform(ctx, def, pose, sc, lay) {
+    ctx.translate(lay.cx, lay.by);
+    ctx.scale(lay.u, lay.u);
+    if (sc.dx || sc.dy) ctx.translate(sc.dx || 0, -(sc.dy || 0));
+    if (sc.rot) ctx.rotate(sc.rot * D2R);
+    ctx.scale(sc.sx === undefined ? 1 : sc.sx, sc.sy === undefined ? 1 : sc.sy);
+    ctx.translate(0, -pose.hop * 32);
+    ctx.rotate(pose.lean * D2R);
+    ctx.scale(pose.sx, pose.sy * Math.cos(Math.min(80, Math.abs(pose.bend)) * D2R));
+    ctx.translate(-50, -def.base);
+  }
+  function scenePose(look, sc) {
+    var pose = withMove(SK.normPose(look.def, sc.pose || {}), sc.move || 'none');
+    pose.jit = sc.jit || pose.jit;
+    return pose;
+  }
+  /* where the right hand is, in pixels from the base point, with the body at rest height (hop 0). Used to place the pointer. */
+  var scratch = null;
+  SK.handOffset = function (look, pose, side) {
+    if (!scratch) scratch = mk(4, 4).getContext('2d');
+    var def = look.def, an = def.anchors[side < 0 ? 'handL' : 'handR'], c = scratch, p = withMove(SK.normPose(def, pose), 'none');
+    p.hop = 0;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.save();
+    bodyXform(c, def, p, { sx: 1, sy: 1 }, { cx: 0, by: 0, u: 1 });
+    if (an.part !== 'body') { var order = 0, i; for (i = 0; i < def.parts.length; i++) { if (def.parts[i] === an.part) break; if (def.parts[i] !== 'head') order++; } partXform(c, an.part, def, p, order); }
+    var m = c.getTransform(); c.restore();
+    return { x: m.a * an.x + m.c * an.y + m.e, y: m.b * an.x + m.d * an.y + m.f };
+  };
 
   /* ---------- the eye rig (2D stickers only) ----------
      Each head's eyes are redrawn over the head art, inside the head's transform, so they follow the turn, the look and the flip.
      Coordinates are the head part's 100 x 100 art. x,y = eye center, R = ring radius (the paper eye is a disc with an ink ring),
-     fill = the eye color, pr = pupil radius, pb = where the pupil rests, gl = glint [r, dx, dy], inner = which way the nose side is (+1 right, -1 left),
-     rest = how much of the eye the head's own brow already covers (Wacker), iris = a colored disc inside a dark socket (Sue). */
-  var EINK = '#3d3a4f', EPUP = '#211d2b';
+     fill = the eye color, white = a cream eye-white under the colored iris, pr = pupil radius, pb = where the pupil rests, gl = glint [r, dx, dy],
+     inner = which way the nose side is (+1 right, -1 left), rest = how much of the eye the head's own brow already covers (Wacker),
+     iris = the colored disc on the eye-white, lid = the lid paper, lidLine = the lid edge line (ink on a light head, cream on a dark one). */
+  var EINK = '#3d3a4f', EPUP = '#211d2b', EWHITE = '#fbf3dc';
   function pairEyes(o) { var a = {}, b = {}, k; for (k in o) { a[k] = o[k]; b[k] = o[k]; } a.x = o.x; b.x = 100 - o.x; a.inner = 1; b.inner = -1; return [a, b]; }
   var EYE_DEFS = {
     dibs: { eyes: pairEyes({ x: 39.6, y: 30.7, R: 7.28, fill: '#f2903f', ring: 2, pr: 3.64, gl: [1.2, -1, -1.2] }) },
     pigeon: null,
-    wacker: { eyes: [{ x: 39, y: 26, R: 9, fill: '#f2c230', ink: '#2a2350', ring: 2, pr: 4.8, pb: [-1.5, 1.5], gl: [1.6, -1.5, -1.5], inner: -1, rest: 0.39, restTilt: 6, lid: '#2f3850', noScale: true }] },
-    chance: { eyes: pairEyes({ x: 40, y: 23, R: 5.6, fill: '#f2c94c', ring: 2, pr: 2.8, gl: [1, -1, -1.2] }) },
-    hiram: { eyes: pairEyes({ x: 38, y: 38, R: 5.4, fill: '#7a4e2a', ring: 2, pr: 2.7, gl: [1, -1, -1.2] }) },
-    ivy: { eyes: [{ x: 38, y: 18, R: 3.6, fill: '#ffffff', ring: 1.2, pr: 2, pb: [-0.4, 0], gl: [0.8, -0.6, -0.8], inner: -1, lid: '#2f2b33' }] },
-    monty: { eyes: [{ x: 41, y: 37, R: 4.2, fill: '#59536f', ring: 2, pr: 2.1, gl: [1, -1, -1.2], inner: -1 }] },
-    sue: { eyes: [{ x: 40, y: 23, R: 8.6, fill: '#3d3a4f', ring: 1.6, iris: { r: 5.6, fill: '#f2903f', sw: 2 }, pr: 2.8, gl: [1, -1, -1.2], inner: -1, lid: '#efe4cc', noScale: true }] }
+    wacker: { eyes: [{ x: 39, y: 26, R: 9, fill: '#f2c230', white: EWHITE, iris: { r: 6.9, fill: '#f2c230', sw: 0 }, ink: '#2a2350', ring: 2, pr: 4.2, pb: [-1.2, 1.2], gl: [1.5, -1.4, -1.4], inner: -1, rest: 0.39, restTilt: 6, lid: '#56627e', lidLine: '#2a2350', noScale: true }] },
+    chance: { eyes: pairEyes({ x: 40, y: 23, R: 5.6, fill: '#f2c94c', white: EWHITE, iris: { r: 4.4, fill: '#f2c94c', sw: 0 }, ring: 2, pr: 2.5, gl: [1, -1, -1.2] }) },
+    hiram: { eyes: pairEyes({ x: 38, y: 38, R: 5.4, fill: '#7a4e2a', white: EWHITE, iris: { r: 4.2, fill: '#7a4e2a', sw: 0 }, ring: 2, pr: 2.4, gl: [1, -1, -1.2] }) },
+    ivy: { eyes: [{ x: 38, y: 18, R: 3.9, fill: '#ffffff', white: '#ffffff', iris: { r: 2.7, fill: '#3b3340', sw: 0 }, ring: 1.4, pr: 1.9, pb: [-0.3, 0], gl: [0.7, -0.6, -0.8], inner: -1, lid: '#5a4f48', lidLine: '#f4ead0' }] },
+    monty: { eyes: [{ x: 41, y: 37, R: 4.6, fill: '#59536f', white: EWHITE, iris: { r: 3.4, fill: '#59536f', sw: 0 }, ring: 2, pr: 2, gl: [1, -1, -1.2], inner: -1 }] },
+    sue: { eyes: [{ x: 40, y: 23, R: 8.6, fill: '#f2903f', white: EWHITE, iris: { r: 5.6, fill: '#f2903f', sw: 2 }, ring: 2, pr: 2.8, gl: [1, -1, -1.2], inner: -1, lid: '#efe4cc', lidLine: '#2a2350', noScale: true }] }
   };
   EYE_DEFS.pigeon = EYE_DEFS.dibs;
   SK.EYE_DEFS = EYE_DEFS;
@@ -180,18 +208,27 @@
     c.bezierCurveTo(x + s * 0.95, y - s * 1.1, x + s * 1.45, y - s * 0.05, x, y + s * 0.95); c.closePath();
   }
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  /* one eye. E = {open, topTilt, bottomLift, pupilDX, pupilDY, pupilScale, spin, shape}. flip = the head is mirrored on screen. */
+  function mergeEye(E, side) {
+    var o = {}, k, s = side && E[side];
+    for (k in E) if (k !== 'L' && k !== 'R') o[k] = E[k];
+    if (s) for (k in s) o[k] = s[k];
+    return o;
+  }
+  /* one eye. E = {open, topTilt, bottomLift, pupilDX, pupilDY, pupilScale, spin, shape, brow}. flip = the head is mirrored on screen. */
   function drawEye(ctx, d, E, lid, flip) {
     var open0 = E.open === undefined ? 1 : E.open, K = (!d.noScale && open0 > 1.02 && (E.shape || 'normal') === 'normal') ? 1 + Math.min(0.3, open0 - 1) * 0.5 : 1;
-    var x = d.x, y = d.y, R = d.R * K, pr0 = d.pr * K, ink = d.ink || EINK, shape = E.shape || 'normal', lidC = d.lid || lid;
+    var x = d.x, y = d.y, R = d.R * K, pr0 = d.pr * K, ink = d.ink || EINK, shape = E.shape || 'normal', lidC = d.lid || lid, lineC = d.lidLine || ink;
     var open = E.open === undefined ? 1 : E.open, ca = clamp01(1 - open), D2 = Math.PI / 180;
     var happy = shape === 'happy', cross = shape === 'x', shut = happy || cross;
     ctx.save();
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    // the eye itself
-    ctx.fillStyle = d.fill; eyeCircle(ctx, x, y, R); ctx.fill();
+    // the eye itself: a cream eye-white, then the colored iris
+    ctx.fillStyle = d.white || d.fill; eyeCircle(ctx, x, y, R); ctx.fill();
     var ir = R;
-    if (d.iris) { ir = d.iris.r; ctx.fillStyle = d.iris.fill; ctx.strokeStyle = ink; ctx.lineWidth = d.iris.sw; eyeCircle(ctx, x, y, ir); ctx.fill(); ctx.stroke(); }
+    if (d.iris) {
+      ir = d.iris.r * (K > 1 ? K : 1); ctx.fillStyle = d.iris.fill; eyeCircle(ctx, x, y, ir); ctx.fill();
+      if (d.iris.sw) { ctx.strokeStyle = ink; ctx.lineWidth = d.iris.sw; ctx.stroke(); }
+    }
     if (!shut) {
       var ps = E.pupilScale === undefined ? 1 : E.pupilScale, pr = pr0 * ps, pb = d.pb || [0, 0];
       var mvr = Math.max(0.3, ir - pr0 * Math.min(1, ps + 0.2) - 0.7);
@@ -202,9 +239,9 @@
       var vx = px - x, vy = py - y, vl = Math.sqrt(vx * vx + vy * vy), lim = Math.max(0.3, ir - pr - 0.5);
       if (vl > lim) { px = x + vx / vl * lim; py = y + vy / vl * lim; }
       if (shape === 'spiral') {
-        var rot = (E.spin || 0) * 6.2832, N = 40, k, a, rr;
+        var rot = (E.spin || 0) * 6.2832, N = 40, k, a, rr2;
         ctx.strokeStyle = EPUP; ctx.lineWidth = Math.max(0.9, ir * 0.17); ctx.beginPath();
-        for (k = 0; k <= N; k++) { a = rot + k / N * 6.2832 * 2.3; rr = 0.12 * ir + k / N * ir * 0.78; if (k) ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+        for (k = 0; k <= N; k++) { a = rot + k / N * 6.2832 * 2.3; rr2 = 0.12 * ir + k / N * ir * 0.78; if (k) ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); else ctx.moveTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
         ctx.stroke();
       } else if (shape === 'heart') {
         eyeHeart(ctx, px, py + ir * 0.04, ir * 0.62 * Math.max(0.6, ps)); ctx.fillStyle = '#e6457a'; ctx.strokeStyle = EPUP; ctx.lineWidth = Math.max(0.8, ir * 0.12); ctx.fill(); ctx.stroke();
@@ -213,40 +250,49 @@
         if (d.gl && ps > 0.5) { ctx.fillStyle = '#ffffff'; eyeCircle(ctx, px + d.gl[1] * ps, py + d.gl[2] * ps, d.gl[0] * Math.max(0.7, ps)); ctx.fill(); }
       }
     }
-    // the lids: flat paper laid inside the ring
+    // the lids: flat paper laid inside the ring, with a thick line along each lid edge
     ctx.save();
     eyeCircle(ctx, x, y, R - 0.1); ctx.clip();
     var c0 = d.rest || 0, c, tilt = ((E.topTilt || 0) + (d.restTilt || 0) * (1 - ca)) * D2, inner = d.inner || 1;
     if (shut) { ca = 1; open = 0; }
     if (open >= 1) c = c0 * (1 - clamp01((open - 1) / 0.3)); else c = c0 + (0.62 - c0) * ca;
-    var lw = Math.max(0.9, R * 0.2), ext = R + 2, top = y - R - 3, bot = y + R + 3, ye, yl, yr, dep, cy1;
+    var lw = Math.min(R * 0.46, Math.max(1.6, R * 0.34)), ext = R + 2, top = y - R - 3, bot = y + R + 3, ye, yl, yr, dep, cy1;
     if (c > 0.015) {
       ye = y - R + 2 * R * c; var tn = Math.tan(Math.max(-1.2, Math.min(1.2, tilt)));
       yl = ye + (-1 * inner) * ext * tn; yr = ye + (1 * inner) * ext * tn;     // left end is the inner end when inner is -1
       dep = R * 0.25 * ca; cy1 = (yl + yr) / 2 + 2 * dep;
       ctx.fillStyle = lidC; ctx.beginPath(); ctx.moveTo(x - ext, top); ctx.lineTo(x - ext, yl); ctx.quadraticCurveTo(x, cy1, x + ext, yr); ctx.lineTo(x + ext, top); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - ext, yl); ctx.quadraticCurveTo(x, cy1, x + ext, yr); ctx.stroke();
+      ctx.strokeStyle = lineC; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - ext, yl); ctx.quadraticCurveTo(x, cy1, x + ext, yr); ctx.stroke();
     }
     var bl = clamp01(E.bottomLift || 0) * 0.42, b = bl * (1 - ca) + 0.38 * ca;
     if (b > 0.01) {
       ye = y + R - 2 * R * b; dep = R * 0.25 * (-1 + 2 * ca); cy1 = ye + 2 * dep;
       ctx.fillStyle = lidC; ctx.beginPath(); ctx.moveTo(x - ext, bot); ctx.lineTo(x - ext, ye); ctx.quadraticCurveTo(x, cy1, x + ext, ye); ctx.lineTo(x + ext, bot); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = ink; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - ext, ye); ctx.quadraticCurveTo(x, cy1, x + ext, ye); ctx.stroke();
+      ctx.strokeStyle = lineC; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x - ext, ye); ctx.quadraticCurveTo(x, cy1, x + ext, ye); ctx.stroke();
     }
     if (shut) {
       ctx.fillStyle = lidC; eyeCircle(ctx, x, y, R + 1); ctx.fill();
-      ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.6, R * 0.3);
+      ctx.strokeStyle = lineC; ctx.lineWidth = Math.max(1.9, R * 0.36);
       if (happy) { ctx.beginPath(); ctx.moveTo(x - R * 0.62, y + R * 0.32); ctx.quadraticCurveTo(x, y - R * 0.95, x + R * 0.62, y + R * 0.32); ctx.stroke(); }
-      else { var q = R * 0.38; ctx.lineWidth = Math.max(1.4, R * 0.24); ctx.beginPath(); ctx.moveTo(x - q, y - q); ctx.lineTo(x + q, y + q); ctx.moveTo(x + q, y - q); ctx.lineTo(x - q, y + q); ctx.stroke(); }
+      else { var q = R * 0.38; ctx.lineWidth = Math.max(1.6, R * 0.28); ctx.beginPath(); ctx.moveTo(x - q, y - q); ctx.lineTo(x + q, y + q); ctx.moveTo(x + q, y - q); ctx.lineTo(x - q, y + q); ctx.stroke(); }
     }
     ctx.restore();
     if (d.ring) { ctx.strokeStyle = ink; ctx.lineWidth = d.ring; eyeCircle(ctx, x, y, R); ctx.stroke(); }
+    // a brow, drawn above the ring: lift raises it, tilt (inner end down is +) angles it
+    if (E.brow) {
+      var bw = Math.max(1.8, R * 0.3), bt = Math.tan((E.brow.tilt || 0) * D2), bx = R * 1.05, byc = y - R - bw * 1.1 - (E.brow.lift || 0) * R * 0.75;
+      ctx.strokeStyle = d.browInk || ink; ctx.lineWidth = bw;
+      ctx.beginPath(); ctx.moveTo(x - bx, byc + inner * bx * bt * -1); ctx.quadraticCurveTo(x, byc - R * 0.32 - (E.brow.lift > 0.5 ? R * 0.15 : 0), x + bx, byc + inner * bx * bt); ctx.stroke();
+    }
     ctx.restore();
   }
   function drawEyes(ctx, look, E, flip) {
     var set = EYE_DEFS[look.kind];
     if (!set || !E) return;
-    set.eyes.forEach(function (d) { drawEye(ctx, d, E, look.lid, flip); });
+    set.eyes.forEach(function (d, i) {
+      var side = set.eyes.length === 1 ? 'R' : (i === 0 ? 'L' : 'R');
+      drawEye(ctx, d, mergeEye(E, side), look.lid, flip);
+    });
   }
   SK.drawEyes = drawEyes;
 
@@ -257,45 +303,38 @@
     ctx.fillStyle = '#f3d777'; ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.35, 0, 6.2832); ctx.fill();
   }
 
-  /* Draw the whole character. lay = {cx, by, u}: the base point (50, base) lands at pixel cx, by and one art unit is u pixels.
-     sc = scene {pose, move, dx, dy, rot, sx, sy, emote: {id, k}}. st = style {edge: bool}. */
+  /* ---------- the whole character ---------- */
+  var PTR = { tip: [66, 6], shaft: [46, 80], len: 76.66, scale: 1.1 };   // the photo mode stick: where its far end, its other end and its length sit in its 100 unit art
+  var PTR_ANG = Math.atan2(PTR.shaft[1] - PTR.tip[1], PTR.shaft[0] - PTR.tip[0]);
+  function lerpAng(a, b, k) { var d = b - a; while (d > Math.PI) d -= 6.2832; while (d < -Math.PI) d += 6.2832; return a + d * k; }
+
+  /* Draw the whole character. lay = {cx, by, u}: the base point (50, base) lands at cx, by and one art unit is u pixels.
+     sc = scene {pose, move, dx, dy, rot, sx, sy, eyes, emote: {id, k, s, x, y}, aim: {x, y, k}}. st = {brads}.
+     Only the art is drawn here; the die-cut and the edge are added to the whole thing afterwards. */
   function drawChar(ctx, look, sc, lay, st) {
-    var def = look.def, pose = withMove(SK.normPose(def, sc.pose || {}), sc.move || 'none');
-    pose.jit = sc.jit || pose.jit;
-    var u = lay.u, edgePx = (st && st.edge) ? Math.max(1, lay.u * 1.0) : 0;
-    var back = (sc.sx !== undefined && sc.sx < 0);
+    var def = look.def, pose = scenePose(look, sc), back = (sc.sx !== undefined && sc.sx < 0);
+    var base = ctx.getTransform(), handPx = null, i, id;
     ctx.save();
-    ctx.translate(lay.cx, lay.by);
-    ctx.scale(u, u);
-    if (sc.dx || sc.dy) ctx.translate(sc.dx || 0, -(sc.dy || 0));
-    if (sc.rot) ctx.rotate(sc.rot * D2R);
-    ctx.scale(sc.sx === undefined ? 1 : sc.sx, sc.sy === undefined ? 1 : sc.sy);
-    ctx.translate(0, -pose.hop * 32);
-    ctx.rotate(pose.lean * D2R);
-    ctx.scale(pose.sx, pose.sy * Math.cos(Math.min(80, Math.abs(pose.bend)) * D2R));
-    ctx.translate(-50, -def.base);
-    var eo = edgePx / u;        // edge offset in output pixels, kept steady whatever the squash (approximate in unit space)
-    var o = { edge: edgePx, back: back };
-    var order = 0, i, id;
+    bodyXform(ctx, def, pose, sc, lay);
+    var order = 0, order2 = {}, k2 = 0;
+    def.parts.forEach(function (pid) { order2[pid] = pid === 'head' ? 0 : k2++; });
     for (i = 0; i < def.parts.length; i++) {
       id = def.parts[i];
       if (!look.parts[id]) continue;
       ctx.save();
       partXform(ctx, id, def, pose, id === 'head' ? 0 : order++);
-      drawCut(ctx, look.parts[id], 50, 50, 100, 100, o);
+      drawCut(ctx, look.parts[id], 50, 50, 100, 100, { back: back });
       if (id === 'head' && !back && sc.eyes) SK.drawEyes(ctx, look, sc.eyes, !!def.side && pose.look > 0);
       ctx.restore();
     }
     if (!back) {
-      if (st && st.edge && def.brads) def.brads.forEach(function (b) { brad(ctx, b[0], b[1], 2.1); });
+      if (st && st.brads && def.brads) def.brads.forEach(function (b) { brad(ctx, b[0], b[1], 2.1); });
       // worn and held things ride on the part that carries their anchor
-      var order2 = {}, k2 = 0;
-      def.parts.forEach(function (pid) { order2[pid] = pid === 'head' ? 0 : k2++; });
       var place = function (slot, cut, w, h, ref, ox, oy) {
         var an = def.anchors[slot]; if (!an || !cut) return;
         ctx.save();
         if (an.part !== 'body' && look.parts[an.part]) partXform(ctx, an.part, def, pose, order2[an.part]);
-        drawCut(ctx, cut, an.x + (50 - ref[0]) / 100 * w + (ox || 0), an.y - (ref[1] - 50) / 100 * h + (oy || 0), w, h, { edge: edgePx });
+        drawCut(ctx, cut, an.x + (50 - ref[0]) / 100 * w + (ox || 0), an.y - (ref[1] - 50) / 100 * h + (oy || 0), w, h);
         ctx.restore();
       };
       var cs, an;
@@ -307,146 +346,248 @@
         else { var box = 50; hw = look.hold.aspect >= 1 ? box : box * look.hold.aspect; hh = look.hold.aspect >= 1 ? box / look.hold.aspect : box; }
         place('handR', look.hold, hw, hh, ref);
       }
-      // the emote, popped above the head
+      if (sc.aim && look.pointer) {
+        var ha = def.anchors[sc.aim.side < 0 ? 'handL' : 'handR'];
+        ctx.save();
+        if (ha.part !== 'body' && look.parts[ha.part]) partXform(ctx, ha.part, def, pose, order2[ha.part]);
+        var m = ctx.getTransform(); ctx.restore();
+        handPx = { x: m.a * ha.x + m.c * ha.y + m.e, y: m.b * ha.x + m.d * ha.y + m.f };
+      }
+      // the emote, above the head. It stays in the picture the whole time and bobs.
       var em = sc.emote, ecut = em ? (em.id === (look.sel.emote || '') && look.emote ? look.emote : SK.emoteCut(em.id)) : null;
       if (em && ecut && em.k > 0.01) {
         var sz = 34 * (em.s || 1) * em.k, ht = def.headTop;
-        drawCut(ctx, ecut, ht[0] + (em.x || 0) * 55, ht[1] - 4.7 - sz / 2, sz, sz, { edge: edgePx });
+        drawCut(ctx, ecut, ht[0] + (em.x || 0) * 55, ht[1] - 4.7 - sz / 2 - (em.y || 0), sz, sz);
       }
     }
     ctx.restore();
+    if (handPx) drawPointer(ctx, look, sc.aim, handPx, lay.u * Math.hypot(base.a, base.b), sc.aim.side < 0);
   }
   SK.drawChar = drawChar;
 
+  /* The paper pointer: the photo mode stick, held in the hand and swung so that its far end lands on aim (canvas pixels).
+     aim.k 0 = resting beside the character, 1 = the tip is on the target. The hand slides along the stick. */
+  function drawPointer(ctx, look, aim, hand, upx, mirror) {
+    var s = PTR.scale * upx, Lp = PTR.len * s, k = aim.k === undefined ? 0 : aim.k;
+    var dx = aim.x - hand.x, dy = aim.y - hand.y, dist = Math.sqrt(dx * dx + dy * dy) || 1;
+    var a0 = (mirror ? -118 : -62) * D2R, f0 = Lp * 0.5, a1 = Math.atan2(dy, dx), f1 = Math.min(dist, Lp * 0.97);
+    var ang = lerpAng(a0, a1, k), f = lerp(f0, f1, k);
+    var tx = hand.x + Math.cos(ang) * f, ty = hand.y + Math.sin(ang) * f;
+    var w = 100 * s;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.translate(tx, ty);
+    ctx.rotate(Math.atan2(-Math.sin(ang), -Math.cos(ang)) - (mirror ? Math.PI - PTR_ANG : PTR_ANG));
+    if (mirror) ctx.scale(-1, 1);
+    ctx.translate(-(PTR.tip[0] - 50) / 100 * w, -(PTR.tip[1] - 50) / 100 * w);
+    drawCut(ctx, look.pointer, 0, 0, w, w);
+    ctx.restore();
+    return { x: tx, y: ty };
+  }
+
   /* paper confetti: phase 0..1 loops seamlessly */
   var CONF = ['#fff3a8', '#c9edc2', '#c6e0f7', '#e0d0f3', '#f9cddd', '#fddcb2'];
-  function confetti(ctx, N, phase) {
-    var n = 26, i;
+  function confetti(ctx, W, H, phase) {
+    var n = 26, i, N = Math.min(W, H);
     for (i = 0; i < n; i++) {
       var s1 = ((i * 97) % 101) / 101, s2 = ((i * 53) % 89) / 89, s3 = ((i * 31) % 43) / 43;
-      var y = ((s2 + phase) % 1) * N * 1.15 - N * 0.08, x = s1 * N + Math.sin((phase + s3) * 6.2832 * 2) * N * 0.03;
+      var y = ((s2 + phase) % 1) * H * 1.15 - H * 0.08, x = s1 * W + Math.sin((phase + s3) * 6.2832 * 2) * N * 0.03;
       var sz = N * (0.026 + s3 * 0.02), r = (phase * 360 * (i % 2 ? 1 : -1) + i * 40) * D2R;
       ctx.save(); ctx.translate(x, y); ctx.rotate(r);
-      ctx.fillStyle = 'rgba(42,35,80,0.3)'; ctx.fillRect(-sz / 2 + sz * 0.18, -sz * 0.3 + sz * 0.18, sz, sz * 0.6);
-      ctx.fillStyle = CONF[i % CONF.length]; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, N * 0.004);
+      ctx.fillStyle = CONF[i % CONF.length]; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.5, N * 0.006);
       ctx.fillRect(-sz / 2, -sz * 0.3, sz, sz * 0.6); ctx.strokeRect(-sz / 2, -sz * 0.3, sz, sz * 0.6);
       ctx.restore();
     }
   }
 
-  /* ---------- the whole sticker: character, caption and bubble, then the die-cut ---------- */
-  var bubbleCache = {};
-  function bubbleCanvas(text, shape, tail) {
-    var key = shape + '|' + (tail || 'down') + '|' + text;
-    if (!bubbleCache[key]) {
-      var keys = Object.keys(bubbleCache); if (keys.length > 12) delete bubbleCache[keys[0]];
-      bubbleCache[key] = DP.bubbleCanvas({ shape: shape || 'speech', text: text, color: '#ffffff', tail: tail || 'down' });
+  /* ---------- speech bubble and caption strip (drawn in the same units as the character) ---------- */
+  function wrapLines(ctx, text, maxW) {
+    var words = String(text).split(/\s+/).filter(Boolean), lines = [], cur = '', i;
+    for (i = 0; i < words.length; i++) {
+      var t = cur ? cur + ' ' + words[i] : words[i];
+      if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = words[i]; } else cur = t;
     }
-    return bubbleCache[key];
+    if (cur) lines.push(cur);
+    return lines.length ? lines : [''];
   }
-  function fitText(ctx, text, maxW, maxPx) {
-    var px = maxPx;
-    for (; px > 10; px -= 2) { ctx.font = '700 ' + px + 'px ' + FONT; if (ctx.measureText(text).width <= maxW) break; }
-    return px;
+  /* A speech bubble that fits the text in a box no wider than maxW, tail tip at (tipX, tipY), bubble bottom a tail's height above that. u = pixels per art unit. */
+  function bubbleBox(text, u, maxW, tipX, tipY, fsMax) {
+    var c = work('measure', 8, 8).getContext('2d'), fs = (fsMax || 12) * u, pad = 6 * u, lines, i, widest;
+    for (;;) {
+      c.font = '700 ' + fs + 'px ' + FONT;
+      lines = wrapLines(c, text, maxW - 2 * pad); widest = 0;
+      for (i = 0; i < lines.length; i++) widest = Math.max(widest, c.measureText(lines[i]).width);
+      if (lines.length <= 3 || fs < 7 * u) break;
+      fs *= 0.9;
+    }
+    var w = widest + 2 * pad, h = lines.length * fs * 1.22 + 2 * pad, tail = 8 * u;
+    return { x: tipX - w * 0.38, y: tipY - tail - h, w: w, h: h, lines: lines, fs: fs, tipX: tipX, tipY: tipY, tail: tail, r: Math.min(10 * u, h * 0.3), pad: pad };
   }
-  /* the caption strip: a paper label with a cardboard edge */
-  function drawCaption(ctx, N, text, y0, h, st) {
-    ctx.font = '700 ' + h * 0.5 + 'px ' + FONT;
-    var px = fitText(ctx, text, N * 0.8, h * 0.56), tw = ctx.measureText(text).width, w = Math.min(N * 0.92, tw + h * 0.9), x = (N - w) / 2;
-    if (st.edge) { ctx.fillStyle = CARD; rr(ctx, x + N * 0.006, y0 + N * 0.006, w, h, h * 0.2); ctx.fill(); }
-    ctx.fillStyle = PAPER; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(2, N * 0.006);
-    rr(ctx, x, y0, w, h, h * 0.2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, N / 2, y0 + h * 0.54);
-    if (st.edge) { brad(ctx, x + h * 0.22, y0 + h * 0.5, h * 0.07); brad(ctx, x + w - h * 0.22, y0 + h * 0.5, h * 0.07); }
+  SK.bubbleBox = bubbleBox;
+  /* wt = ink weights for this frame. The outline is drawn outward so the paper inside stays the same size. */
+  function drawBubble(ctx, b, wt) {
+    var tx0 = Math.max(b.x + b.r * 1.2, Math.min(b.x + b.w - b.r * 1.6, b.tipX - b.tail * 0.5)), tw = b.tail * 0.95;
+    ctx.save();
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    function tailPath() { ctx.beginPath(); ctx.moveTo(tx0, b.y + b.h - 1); ctx.lineTo(b.tipX, b.tipY); ctx.lineTo(tx0 + tw, b.y + b.h - 1); ctx.closePath(); }
+    ctx.strokeStyle = INK; ctx.lineWidth = wt.heavy * 2;
+    rr(ctx, b.x, b.y, b.w, b.h, b.r); ctx.stroke(); tailPath(); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; rr(ctx, b.x, b.y, b.w, b.h, b.r); ctx.fill(); tailPath(); ctx.fill();
+    ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 ' + b.fs + 'px ' + FONT;
+    for (var i = 0; i < b.lines.length; i++) ctx.fillText(b.lines[i], b.x + b.w / 2, b.y + b.pad + b.fs * 0.61 + i * b.fs * 1.22);
+    ctx.restore();
+  }
+  SK.drawBubble = drawBubble;
+  /* the caption strip: a paper label */
+  function captionBox(text, u, cx, yTop) {
+    var c = work('measure', 8, 8).getContext('2d'), fs = 11.5 * u, h = 19 * u, maxW = 125 * u;
+    c.font = '700 ' + fs + 'px ' + FONT;
+    while (c.measureText(text).width > maxW - 12 * u && fs > 6 * u) { fs *= 0.92; c.font = '700 ' + fs + 'px ' + FONT; }
+    var tw = c.measureText(text).width, w = Math.max(34 * u, tw + 14 * u);
+    return { x: cx - w / 2, y: yTop, w: w, h: h, fs: fs, text: text, r: h * 0.22 };
+  }
+  function drawCaption(ctx, b, wt, brads) {
+    ctx.save();
+    ctx.fillStyle = PAPER; ctx.strokeStyle = INK; ctx.lineWidth = wt.mid; ctx.lineJoin = 'round';
+    rr(ctx, b.x, b.y, b.w, b.h, b.r); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 ' + b.fs + 'px ' + FONT;
+    ctx.fillText(b.text, b.x + b.w / 2, b.y + b.h * 0.54);
+    if (brads) { brad(ctx, b.x + b.h * 0.24, b.y + b.h / 2, b.h * 0.07); brad(ctx, b.x + b.w - b.h * 0.24, b.y + b.h / 2, b.h * 0.07); }
+    ctx.restore();
   }
 
-  /* where the character goes inside a square of N px */
-  function layoutFor(N, look, o) {
-    var def = look.def;
-    var capH = o.caption ? N * 0.17 : 0, bubH = o.bubble ? N * 0.3 : 0;
-    var topU = def.headTop[1] - (o.emote ? 40 : 4) - (o.lift || 0), botU = def.base + 3;
-    var y0 = N * 0.035 + bubH, y1 = N * 0.965 - capH - N * (o.caption ? 0.01 : 0);
-    var u = Math.min((y1 - y0) / (botU - topU), N * 0.86 / 108);
-    var by = y1 - (botU - def.base) * u;
-    return { cx: N / 2, by: by, u: u, capH: capH, bubH: bubH, capY: N * 0.965 - capH, y0: y0 };
+  /* ---------- fitting: where the whole composed sticker goes in the frame ----------
+     The character is laid out once, at a fixed size (U0 pixels to an art unit, base point at 0,0). The smallest box around every
+     picture of the loop (poses, moves, emote, bubble, caption) is found, then one scale and one offset put that box in the middle of the
+     frame, with the outline, the cardboard edge and the shadow counted in, so nothing is ever cut off and nothing jumps between pictures. */
+  var U0 = 10, FILL = 0.85;
+  var SCR = { w: 250, h: 320, k: 0.125, ox: 125, oy: 250 };
+  var scrCv = null;
+  function sceneBounds(look, scenes) {
+    if (!scrCv) { scrCv = mk(SCR.w, SCR.h); scrCv.getContext('2d', { willReadFrequently: true }); }
+    var c = scrCv.getContext('2d'), i, s;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, SCR.w, SCR.h);
+    for (i = 0; i < scenes.length; i++) {
+      s = {}; for (var k in scenes[i]) s[k] = scenes[i][k]; s.eyes = null; s.confetti = null; s.aim = null;
+      c.setTransform(SCR.k, 0, 0, SCR.k, SCR.ox, SCR.oy);
+      drawChar(c, look, s, { cx: 0, by: 0, u: U0 }, { brads: false });
+    }
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    var d = c.getImageData(0, 0, SCR.w, SCR.h).data, x0 = SCR.w, y0 = SCR.h, x1 = -1, y1 = -1, x, y;
+    for (y = 0; y < SCR.h; y++) for (x = 0; x < SCR.w; x++) if (d[(y * SCR.w + x) * 4 + 3] > 6) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return { x0: -500, y0: -1000, x1: 500, y1: 100 };
+    var g = 1.6;   // a pixel and a bit of safety
+    return { x0: (x0 - g - SCR.ox) / SCR.k, y0: (y0 - g - SCR.oy) / SCR.k, x1: (x1 + 1 + g - SCR.ox) / SCR.k, y1: (y1 + 1 + g - SCR.oy) / SCR.k };
   }
+  /* scenes = the pictures of one loop. o = {caption, bubble}. Returns the plan, kept on the look under key. */
+  SK.planFor = function (look, key, scenes, o) {
+    if (look.plans[key]) return look.plans[key];
+    var keys = Object.keys(look.plans); if (keys.length > 24) delete look.plans[keys[0]];
+    var cb = sceneBounds(look, typeof scenes === 'function' ? scenes() : scenes), P = { u0: U0, cb: cb, bubble: null, caption: null };
+    var x0 = cb.x0, y0 = cb.y0, x1 = cb.x1, y1 = cb.y1, wt = SK.inkScale(U0);
+    if (o && o.bubble) {
+      var ht = look.def.headTop, tipX = (ht[0] - 50) * U0 * 0.6;
+      P.bubble = bubbleBox(o.bubble, U0, 128 * U0, tipX, cb.y0 - 0.6 * U0, 12);
+      x0 = Math.min(x0, P.bubble.x - wt.heavy); x1 = Math.max(x1, P.bubble.x + P.bubble.w + wt.heavy); y0 = Math.min(y0, P.bubble.y - wt.heavy);
+    }
+    if (o && o.caption) {
+      P.caption = captionBox(o.caption, U0, 0, Math.max(cb.y1, 0) + 3 * U0);
+      x0 = Math.min(x0, P.caption.x - wt.mid); x1 = Math.max(x1, P.caption.x + P.caption.w + wt.mid); y1 = Math.max(y1, P.caption.y + P.caption.h + wt.mid);
+    }
+    P.box = { x0: x0, y0: y0, x1: x1, y1: y1 };
+    look.plans[key] = P;
+    return P;
+  };
+  /* the die-cut, the edge and the shadow, in pixels of the final frame */
+  function padsFor(N, st) {
+    var r = st.outline === 'thick' ? N * 0.028 : (st.outline === 'thin' ? N * 0.012 : 0);
+    var ed = st.edge === 'cardboard' ? Math.max(3, N * 0.022) : 0;
+    var sh = st.shadow ? Math.max(2, N * 0.012) : 0;
+    return { r: r, ed: ed, sh: sh, l: r, t: r, rt: r + ed + sh, b: r + ed + sh };
+  }
+  SK.padsFor = padsFor;
+  SK.fit = function (plan, W, H, st) {
+    var p = padsFor(Math.min(W, H), st), bx = plan.box, bw = bx.x1 - bx.x0, bh = bx.y1 - bx.y0;
+    var k = Math.min((W * FILL - p.l - p.rt) / bw, (H * FILL - p.t - p.b) / bh);
+    var tw = bw * k + p.l + p.rt, th = bh * k + p.t + p.b;
+    return { k: k, ox: (W - tw) / 2 + p.l - bx.x0 * k, oy: (H - th) / 2 + p.t - bx.y0 * k, pads: p };
+  };
 
-  var RINGS = 30;
+  /* ---------- the die-cut ---------- */
   function dilate(src, r, out) {
-    var c = out.getContext('2d'), W = out.width, H = out.height, k, a;
+    var c = out.getContext('2d'), W = out.width, H = out.height, k, a, n = Math.max(12, Math.min(30, Math.ceil(r * 2.4)));
     if (r > 0.5) {
       for (var ring = 0; ring < 2; ring++) {
         var rad = ring ? r * 0.6 : r;
-        for (k = 0; k < RINGS; k++) { a = k / RINGS * 6.2832; c.drawImage(src, Math.cos(a) * rad, Math.sin(a) * rad); }
+        for (k = 0; k < n; k++) { a = k / n * 6.2832; c.drawImage(src, Math.cos(a) * rad, Math.sin(a) * rad); }
       }
     }
     c.drawImage(src, 0, 0);
     c.globalCompositeOperation = 'source-in'; c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
     c.globalCompositeOperation = 'source-over';
   }
-
-  /* comp is an N x N canvas holding the loose pieces. Adds the die-cut, the cardboard edge and the paper shadow. Returns the work canvas 'out'. */
-  function finish(comp, N, st) {
-    var out = work('out' + N, N, N), c = out.getContext('2d');
-    var r = st.outline === 'thick' ? N * 0.03 : (st.outline === 'thin' ? N * 0.012 : 0);
-    var sh = st.shadow ? Math.max(2, N * 0.014) : 0, ed = (st.edge && r > 0) ? Math.max(2, N * 0.008) : 0;
-    if (r > 0 || sh > 0) {
-      var mask = work('mask' + N, N, N);
-      dilate(comp, r, mask);
-      if (sh > 0 || ed > 0) {
-        var tint = work('tint' + N, N, N), t = tint.getContext('2d');
-        if (sh > 0) {
-          t.drawImage(mask, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = 'rgba(42,35,80,0.32)'; t.fillRect(0, 0, N, N);
-          c.drawImage(tint, sh + ed, sh + ed);
-          t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, N, N);
-        }
-        if (ed > 0) {
-          t.drawImage(mask, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = CARD; t.fillRect(0, 0, N, N);
-          t.globalCompositeOperation = 'source-atop'; stripes(t, N, N, Math.max(4, N * 0.016), Math.max(1.5, N * 0.006), CARD_DARK);
-          c.drawImage(tint, ed, ed);
-        }
-      }
-      if (r > 0) c.drawImage(mask, 0, 0);
+  /* the shape pushed n pixels down and to the right, solid all the way (a card's thickness) */
+  function extrude(dst, mask, n) {
+    var c = dst.getContext('2d');
+    for (var t = Math.ceil(n); t >= 1; t--) c.drawImage(mask, t, t);
+  }
+  /* the paper shadow and the cardboard edge under a white mask, drawn onto context c (W x H). p = {ed, sh} in pixels */
+  function paperLayers(c, mask, W, H, p) {
+    if (!(p.sh > 0 || p.ed > 0)) return;
+    var tint = work('tint' + W + 'x' + H, W, H), t = tint.getContext('2d');
+    if (p.sh > 0) {
+      extrude(tint, mask, p.ed + p.sh);
+      t.globalCompositeOperation = 'source-in'; t.fillStyle = 'rgba(42,35,80,0.30)'; t.fillRect(0, 0, W, H);
+      c.drawImage(tint, 0, 0);
+      t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, W, H);
     }
+    if (p.ed > 0) {
+      // a thin dark rim for a crisp edge, then the card with its flutes
+      extrude(tint, mask, p.ed + 1.2);
+      t.globalCompositeOperation = 'source-in'; t.fillStyle = CARD_DARK; t.fillRect(0, 0, W, H);
+      c.drawImage(tint, 0, 0);
+      t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, W, H);
+      extrude(tint, mask, p.ed);
+      t.globalCompositeOperation = 'source-in'; t.fillStyle = CARD; t.fillRect(0, 0, W, H);
+      t.globalCompositeOperation = 'source-atop';
+      stripes(t, W, H, Math.max(3, p.ed * 0.62), Math.max(1.2, p.ed * 0.2), CARD_DARK);
+      t.globalCompositeOperation = 'source-over';
+      c.drawImage(tint, 0, 0);
+    }
+  }
+  /* comp = the loose pieces on a W x H canvas. Adds the die-cut, the cardboard edge and the paper shadow. Returns the work canvas. */
+  function finish(comp, W, H, st, p) {
+    var out = work('out' + W + 'x' + H, W, H), c = out.getContext('2d');
+    var mask = work('mask' + W + 'x' + H, W, H);
+    dilate(comp, p.r, mask);
+    paperLayers(c, mask, W, H, p);
+    if (p.r > 0) c.drawImage(mask, 0, 0);
     c.drawImage(comp, 0, 0);
     return out;
   }
-
-  /* o: {caption, bubble, bubbleShape, lift, emote(bool: leave room above the head)}; st: {outline, edge, shadow}. Returns the canvas of size N. */
-  SK.stickerLayer = function (N, look, sc, st, o) {
-    o = o || {};
-    var comp = work('comp' + N, N, N), c = comp.getContext('2d');
-    var lay = layoutFor(N, look, o);
-    if (sc.confetti !== undefined && sc.confetti !== null) confetti(c, N, sc.confetti);
-    drawChar(c, look, sc, lay, { edge: st.edge === 'cardboard' ? true : false });
-    if (o.bubble) {
-      var bc = bubbleCanvas(o.bubble, o.bubbleShape), bw = Math.min(N * 0.94, lay.bubH * 0.98 * bc.width / bc.height), bh = bw * bc.height / bc.width;
-      c.drawImage(bc, (N - bw) / 2, N * 0.015 + (lay.bubH - bh) / 2, bw, bh);
-    }
-    if (o.caption) drawCaption(c, N, o.caption, lay.capY, lay.capH * 0.86, { edge: st.edge === 'cardboard' });
-    return finish(comp, N, st);
-  };
   SK.finishLayer = finish;
 
-  /* the smallest box around everything drawn, found on a 160 px copy. Returns {x,y,w,h} in the canvas's own pixels. */
-  SK.contentBox = function (cv) {
-    var s = 160, t = work('bbox', s, s), c = t.getContext('2d');
-    c.drawImage(cv, 0, 0, s, s);
-    var d = c.getImageData(0, 0, s, s).data, x0 = s, y0 = s, x1 = -1, y1 = -1, x, y;
-    for (y = 0; y < s; y++) for (x = 0; x < s; x++) if (d[(y * s + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (x1 < 0) return { x: 0, y: 0, w: cv.width, h: cv.height };
-    var k = cv.width / s;
-    return { x: Math.max(0, (x0 - 1) * k), y: Math.max(0, (y0 - 1) * k), w: Math.min(cv.width, (x1 - x0 + 3) * k), h: Math.min(cv.height, (y1 - y0 + 3) * k) };
+  /* One picture of a sticker or a move as a W x H layer: the composed character, caption and bubble, then the die-cut.
+     o = {plan, caption, bubble}; st = {outline, edge, shadow}. */
+  SK.renderLayer = function (W, H, look, sc, st, o) {
+    var plan = o.plan, fit = SK.fit(plan, W, H, st);
+    var comp = work('comp' + W + 'x' + H, W, H), c = comp.getContext('2d');
+    if (sc.confetti !== undefined && sc.confetti !== null) confetti(c, W, H, sc.confetti);
+    c.setTransform(fit.k, 0, 0, fit.k, fit.ox, fit.oy);
+    drawChar(c, look, sc, { cx: 0, by: 0, u: plan.u0 }, { brads: st.edge === 'cardboard' });
+    var wt = SK.inkScale(plan.u0);
+    if (plan.bubble) drawBubble(c, plan.bubble, wt);
+    if (plan.caption) drawCaption(c, plan.caption, wt, st.edge === 'cardboard');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    return finish(comp, W, H, st, fit.pads);
   };
-
-  /* A still sticker, cropped to its art and scaled into size x size with a small margin. Draws on ctx at (x, y). */
-  SK.drawSticker = function (ctx, x, y, size, look, sc, st, o) {
-    var R = Math.round(size * 1.5);
-    var layer = SK.stickerLayer(R, look, sc, st, o), b = SK.contentBox(layer);
-    var m = size * 0.03, k = Math.min((size - 2 * m) / b.w, (size - 2 * m) / b.h);
-    var dw = b.w * k, dh = b.h * k;
-    ctx.drawImage(layer, b.x, b.y, b.w, b.h, x + (size - dw) / 2, y + (size - dh) / 2, dw, dh);
+  /* A frame of a sticker or a reaction: backdrop, then the layer. */
+  SK.drawReactionFrame = function (cv, W, H, look, sc, st, o) {
+    var ctx = cv.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    SK.drawBackdrop(ctx, W, H, st.backdrop);
+    ctx.drawImage(SK.renderLayer(W, H, look, sc, st, o), 0, 0);
   };
 
   /* ---------- backdrops: flat cut paper ---------- */
@@ -473,9 +614,6 @@
     if (id === 'sky') {
       ctx.fillStyle = '#8ccbe9'; ctx.fillRect(0, 0, W, H);
       var cl = function (x, y, s) {
-        [[0, 0, 1], [0.8, 0.2, 0.75], [-0.8, 0.25, 0.7], [0.3, -0.4, 0.8]].forEach(function (p) {
-          // paper shadow first, then the cloud
-        });
         ctx.fillStyle = 'rgba(42,35,80,0.22)';
         [[0, 0, 1], [0.8, 0.2, 0.75], [-0.8, 0.25, 0.7], [0.3, -0.4, 0.8]].forEach(function (p) { ctx.beginPath(); ctx.arc(x + p[0] * s + s * 0.1, y + p[1] * s + s * 0.1, p[2] * s, 0, 6.2832); ctx.fill(); });
         ctx.fillStyle = '#ffffff';
@@ -497,35 +635,22 @@
     ctx.fillStyle = CREAM; ctx.fillRect(0, 0, W, H);
   };
 
-  /* A frame of a reaction or a sticker: backdrop, then the die-cut layer centered. */
-  SK.drawReactionFrame = function (cv, W, H, look, sc, st, o) {
-    var ctx = cv.getContext('2d');
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    SK.drawBackdrop(ctx, W, H, st.backdrop);
-    var N = Math.min(W, H), layer;
-    if (o && o.still) { SK.drawSticker(ctx, (W - N) / 2, (H - N) / 2, N, look, sc, st, o); return; }
-    layer = SK.stickerLayer(N, look, sc, st, o);
-    ctx.drawImage(layer, (W - N) / 2, (H - N) / 2 - (H > W ? H * 0.04 : 0));
-  };
-
   /* ---------- the phrase scene: a cardboard tablet showing a VOICE board ---------- */
   function tileText(ctx, text, cx, y, maxW, px) {
     ctx.font = '700 ' + px + 'px ' + FONT;
     while (px > 6 && ctx.measureText(text).width > maxW) { px -= 1; ctx.font = '700 ' + px + 'px ' + FONT; }
     ctx.fillText(text, cx, y);
   }
-  /* one tile. press 0..1 (1 = pressed in). */
-  function drawTile(ctx, tl, x, y, w, h, press, sc, flat) {
-    var d = 3 * sc, rad = w * 0.12, p = press;
-    var ox = p * d, oy = p * d;
+  /* one tile. press 0..1 (1 = pressed in: it drops, loses its shadow and the outline gets heavier). */
+  function drawTile(ctx, tl, x, y, w, h, press, wt, flat) {
+    var d = Math.min(wt.drop, w * 0.06), rad = w * 0.12, p = press;
+    var lw = p >= 0.5 ? Math.min(wt.heavy, w * 0.085) : Math.min(wt.mid, w * 0.06);
     if (!flat && p < 0.5) {
       ctx.fillStyle = 'rgba(42,35,80,0.35)'; rr(ctx, x + d, y + d, w, h, rad); ctx.fill();
       ctx.fillStyle = CARD; rr(ctx, x + d * 0.5, y + d * 0.5, w, h, rad); ctx.fill();
     }
-    x += ox; y += oy;
-    ctx.fillStyle = SK.TYPE_COLORS[tl.type] || '#ffffff';
-    ctx.strokeStyle = INK; ctx.lineWidth = (p >= 0.5 ? 3 : 2) * sc;
+    x += p * d; y += p * d;
+    ctx.fillStyle = SK.TYPE_COLORS[tl.type] || '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = lw; ctx.lineJoin = 'round';
     rr(ctx, x, y, w, h, rad); ctx.fill(); ctx.stroke();
     var img = tl.sym ? SK.symbolReady(tl.sym) : null, labelH = h * 0.26;
     if (img) {
@@ -537,35 +662,64 @@
     if (img) tileText(ctx, lab, x + w / 2, y + h - labelH * 0.55, w * 0.9, Math.max(7, w * 0.22));
     else tileText(ctx, lab, x + w / 2, y + h / 2, w * 0.86, Math.max(9, w * 0.3));
   }
-
+  /* the speaker button at the end of the sentence bar. press 0..1. */
+  function drawSpeaker(ctx, R, press, wt) {
+    var d = Math.min(wt.drop, R.w * 0.07), p = press, x = R.x, y = R.y, w = R.w, h = R.h, rad = w * 0.2;
+    if (p < 0.5) {
+      ctx.fillStyle = 'rgba(42,35,80,0.35)'; rr(ctx, x + d, y + d, w, h, rad); ctx.fill();
+      ctx.fillStyle = CARD; rr(ctx, x + d * 0.5, y + d * 0.5, w, h, rad); ctx.fill();
+    }
+    x += p * d; y += p * d;
+    ctx.fillStyle = SK.TYPE_COLORS.question; ctx.strokeStyle = INK; ctx.lineWidth = p >= 0.5 ? Math.min(wt.heavy, w * 0.09) : Math.min(wt.mid, w * 0.07); ctx.lineJoin = 'round';
+    rr(ctx, x, y, w, h, rad); ctx.fill(); ctx.stroke();
+    // a flat speaker: a box and a cone
+    var cx = x + w * 0.46, cy = y + h / 2, s = Math.min(w, h) * 0.3;
+    ctx.fillStyle = INK; ctx.beginPath();
+    ctx.moveTo(cx - s * 1.0, cy - s * 0.45); ctx.lineTo(cx - s * 0.35, cy - s * 0.45); ctx.lineTo(cx + s * 0.45, cy - s * 1.05); ctx.lineTo(cx + s * 0.45, cy + s * 1.05); ctx.lineTo(cx - s * 0.35, cy + s * 0.45); ctx.lineTo(cx - s * 1.0, cy + s * 0.45); ctx.closePath(); ctx.fill();
+  }
+  /* small flat paper sound lines: n of them (0..3, a fraction fades the last in), arcs around (cx, cy) opening to the right */
+  function drawSound(ctx, cx, cy, r0, step, n, wt) {
+    for (var i = 0; i < 3; i++) {
+      var k = Math.max(0, Math.min(1, n - i)); if (k <= 0) continue;
+      var r = r0 + i * step, a = 0.62 - i * 0.06;
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(cx, cy, r, -a, a);
+      ctx.strokeStyle = INK; ctx.lineWidth = wt.mid * 1.9 * (0.55 + 0.45 * k); ctx.stroke();
+      ctx.strokeStyle = '#fff3a8'; ctx.lineWidth = wt.mid * 0.7 * (0.55 + 0.45 * k); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  var tabMask = null;
   /* P comes from SK.phraseState. Draws everything for one frame. */
   SK.drawPhrase = function (cv, W, H, look, P, st) {
-    var ctx = cv.getContext('2d'), L = P.L, sc = L.sc;
+    var ctx = cv.getContext('2d'), L = P.L, wt = L.wt, N = Math.min(W, H);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
     SK.drawBackdrop(ctx, W, H, st.backdrop);
-    var T = L.tablet, d = 4 * sc, i;
-    // tablet: shadow, cardboard edge, dark bezel, cream screen
-    if (st.shadow) { ctx.fillStyle = 'rgba(42,35,80,0.3)'; rr(ctx, T.x + d * 2, T.y + d * 2, T.w, T.h, T.r); ctx.fill(); }
-    if (st.edge === 'cardboard') {
-      ctx.fillStyle = CARD; rr(ctx, T.x + d, T.y + d, T.w, T.h, T.r); ctx.fill();
-      ctx.save(); rr(ctx, T.x + d, T.y + d, T.w, T.h, T.r); ctx.clip(); ctx.translate(T.x, T.y); stripes(ctx, T.w + d * 2, T.h + d * 2, 8 * sc, 2.4 * sc, CARD_DARK); ctx.restore();
+    var T = L.tablet, S = L.screen, i;
+    // the tablet: one cardboard edge and shadow under the dark bezel, like the characters
+    var pads = { ed: st.edge === 'cardboard' ? Math.max(3, N * 0.018) : 0, sh: st.shadow ? Math.max(2, N * 0.012) : 0 };
+    if (pads.ed > 0 || pads.sh > 0) {
+      var tm = work('tabmask' + W + 'x' + H, W, H), tc = tm.getContext('2d');
+      tc.fillStyle = '#fff'; rr(tc, T.x, T.y, T.w, T.h, T.r); tc.fill();
+      paperLayers(ctx, tm, W, H, pads);
     }
     ctx.fillStyle = INK; rr(ctx, T.x, T.y, T.w, T.h, T.r); ctx.fill();
-    var S = L.screen;
     ctx.fillStyle = PAPER; rr(ctx, S.x, S.y, S.w, S.h, S.r); ctx.fill();
-    if (st.edge === 'cardboard') { brad(ctx, T.x + T.w / 2, T.y + T.h - (T.h - (S.y - T.y) - S.h) / 2, 3.2 * sc); }
-    // sentence bar
+    if (st.edge === 'cardboard') brad(ctx, T.x + T.w / 2, T.y + T.h - (T.h - (S.y - T.y) - S.h) / 2, Math.min(3.2 * L.u, (T.h - (S.y - T.y) - S.h) * 0.3));
+    // sentence bar (flashes when the sentence is finished) and the speaker button
     var B = L.bar;
-    ctx.fillStyle = P.lit ? '#fff3a8' : '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = (P.lit ? 3.5 : 2.5) * sc;
+    ctx.fillStyle = P.flash ? '#fff3a8' : '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = P.flash ? wt.heavy : wt.mid; ctx.lineJoin = 'round';
     rr(ctx, B.x, B.y, B.w, B.h, B.r); ctx.fill(); ctx.stroke();
+    drawSpeaker(ctx, L.speaker, P.speakPress || 0, wt);
+    if (P.sound > 0) drawSound(ctx, L.speaker.x + L.speaker.w + L.u * 1.5, L.speaker.y + L.speaker.h / 2, L.u * 6, L.u * 5.6, P.sound, wt);
     // tiles
     for (i = 0; i < L.tiles.length; i++) {
       var tl = L.tiles[i], pr = P.press[i] || 0;
-      drawTile(ctx, P.tiles[i], tl.x, tl.y, tl.w, tl.h, pr, sc);
+      drawTile(ctx, P.tiles[i], tl.x, tl.y, tl.w, tl.h, pr, wt);
       if (P.ring && P.ring.tile === i) {
-        ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, (4 - 3 * P.ring.k) * sc);
-        ctx.beginPath(); ctx.arc(tl.x + tl.w / 2 + 3 * sc, tl.y + tl.h / 2 + 3 * sc, tl.w * (0.5 + 0.3 * P.ring.k), 0, 6.2832); ctx.stroke();
+        ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, wt.mid * (1.6 - 0.9 * P.ring.k));
+        ctx.beginPath(); ctx.arc(tl.x + tl.w / 2 + wt.drop, tl.y + tl.h / 2 + wt.drop, tl.w * (0.5 + 0.3 * P.ring.k), 0, 6.2832); ctx.stroke();
       }
     }
     // chips in the sentence bar and the ones in flight
@@ -577,18 +731,35 @@
         x = from.x + (slot.x - from.x) * e; y = from.y + (slot.y - from.y) * e - Math.sin(k * Math.PI) * H * 0.1;
         w = from.w + (slot.w - from.w) * e; h = from.h + (slot.h - from.h) * e;
       }
-      drawTile(ctx, P.tiles[ch.tile], x, y, w, h, 0, sc, true);
+      drawTile(ctx, P.tiles[ch.tile], x, y, w, h, 0, wt, true);
     }
-    // the model
+    // the model: composed, then one die-cut and one edge, like the stickers
     if (look) {
-      var N = Math.round(L.charN), layer = SK.stickerLayer(N, look, P.scene, { outline: 'thin', edge: st.edge, shadow: false }, { lift: 18, emote: !!P.scene.emote });
-      ctx.drawImage(layer, P.charX - N / 2, L.charTop);
+      var u = L.u, cp = padsFor(N, { outline: 'thin', edge: st.edge, shadow: false }), sc = P.scene, cx = P.charX, by = L.baseY;
+      var rx0 = cx - 82 * u - cp.l, rx1 = cx + 88 * u + cp.rt, ry0 = by - 150 * u - cp.t, ry1 = Math.min(H, by + 6 * u + cp.b);
+      if (sc.aim) { rx0 = Math.min(rx0, sc.aim.x - 14 * u); rx1 = Math.max(rx1, sc.aim.x + 14 * u); ry0 = Math.min(ry0, sc.aim.y - 14 * u); }
+      rx0 = Math.max(0, Math.floor(rx0)); ry0 = Math.max(0, Math.floor(ry0)); rx1 = Math.min(W, Math.ceil(rx1));
+      var rw = rx1 - rx0, rh = Math.ceil(ry1 - ry0);
+      if (rw > 4 && rh > 4) {
+        var comp = work('pc' + rw + 'x' + rh, rw, rh), c = comp.getContext('2d'), s2 = {}, kk;
+        for (kk in sc) s2[kk] = sc[kk];
+        if (sc.aim) s2.aim = { x: sc.aim.x - rx0, y: sc.aim.y - ry0, k: sc.aim.k, side: sc.aim.side };
+        c.setTransform(1, 0, 0, 1, -rx0, -ry0);
+        drawChar(c, look, s2, { cx: cx, by: by, u: u }, { brads: st.edge === 'cardboard' });
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(finish(comp, rw, rh, st, cp), rx0, ry0);
+      }
     }
-    // the phrase in a speech bubble when asked
-    if (P.bubble) {
-      var bc = bubbleCanvas(P.bubble, 'speech', 'left'), room = H - (L.tablet.y + L.tablet.h) - 6 * sc;
-      var bw = Math.min(W * 0.52, room * 1.05 * bc.width / bc.height), bh = bw * bc.height / bc.width;
-      ctx.drawImage(bc, W - bw - 6 * sc, H - bh - 4 * sc, bw, bh);
+    // the phrase in a speech bubble when asked: it pops out of the character's head
+    if (P.bubble && P.bubbleK > 0.01) {
+      var bu = L.u * 0.86, ht = look ? look.def.headTop : [50, 8], tipX = P.charX + (ht[0] - 50) * L.u * 0.6, tipY = L.baseY - (look ? look.def.base - ht[1] : 90) * L.u - L.u * 6;
+      var bb = bubbleBox(P.bubble, bu, Math.min(W * 0.62, W - 2 * L.m), tipX, tipY, 12);
+      var sh2 = Math.min(0, W - L.m - (bb.x + bb.w)) + Math.max(0, L.m - bb.x);
+      bb.x += sh2;
+      var bk = P.bubbleK;
+      ctx.save(); ctx.translate(tipX, tipY); ctx.scale(bk, bk); ctx.translate(-tipX, -tipY);
+      drawBubble(ctx, bb, SK.inkScale(bu));
+      ctx.restore();
     }
   };
 })();

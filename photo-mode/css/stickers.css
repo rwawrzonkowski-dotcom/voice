@@ -43,11 +43,20 @@ button,input,select{font:inherit;color:inherit}
 .help{font-size:14px;color:var(--soft);margin:0}
 .stagebar .help{flex:1 1 140px;min-width:0}
 
-.modes{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}
-.modes{flex-wrap:nowrap}
-.modes .chip{flex:1 1 0;min-width:0;padding:0 6px;font-size:13px;text-align:center;line-height:1.15}
-.ptabs{display:flex;gap:6px;overflow-x:auto;padding:4px 4px 8px 0;margin:2px 0 4px;-webkit-overflow-scrolling:touch}
-.ptabs .chip{flex:0 0 auto;min-height:44px}
+.modes{display:flex;gap:8px;flex-wrap:nowrap;margin:10px 4px 6px 0}
+.modes .chip{flex:1 1 0;min-width:0;padding:0 4px;font-size:13px;text-align:center;line-height:1.15;white-space:nowrap}
+.modes .short{display:inline}
+.modes .full{display:none}
+/* the panel tabs wrap into short rows so every one, Save included, is always on screen: no sideways scrolling */
+.ptabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:2px 4px 8px 0;margin:2px 0 4px}
+.ptabs[data-n="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ptabs .chip{min-height:44px;min-width:0;padding:0 4px;font-size:13px}
+@media (min-width:560px){
+  .modes .short{display:none}
+  .modes .full{display:inline}
+  .ptabs,.ptabs[data-n="4"]{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .ptabs[data-n="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
 .panel{background:var(--paper);border:2px solid var(--ink);border-radius:12px;padding:12px 12px 14px;box-shadow:3px 3px 0 var(--ink);min-height:120px}
 .panel h3:first-child{margin-top:2px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}

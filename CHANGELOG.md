@@ -2,6 +2,19 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-02: DIBS Stickers polish
+
+- Auto-fit: the whole sticker (every pose of a loop, emote, bubble, caption, outline, cardboard edge, shadow) is measured and fitted to about 85 percent of the frame for every character, pose and move, in the preview and in every export. Nothing is clipped.
+- One-piece cutout: one white die-cut and one crisp, thicker corrugated cardboard edge (down and right only, no fuzzy edge) for the whole character, thin ink seams between parts, brads kept.
+- Emotes stay in the picture the whole loop and bob; they pop in once only in the first loop of a video.
+- Say it on the app: bigger character beside the board holding the paper pointer, tip on each tile as it presses in; sentence bar and chips 1.5 times bigger; end with a flash, paper sound lines from a speaker button, a proud bounce and the bubble.
+- Phone: mode and panel tabs fit on screen with no sideways scroll (Say it on the app shows as Say it); checked at 390 and 360 px.
+- Eyes: cream eye-whites and thicker lid lines (Wacker, Sue, Monty, Ivy, and the rest); the two eyes can differ: Confused has a raised brow and uneven lids, new Wink move (19 moves) and Wink in the Eyes choice.
+- One ink weight scale for characters, tiles, tablet, bubbles and captions.
+- Animation: crouch before hops, squash and stretch on landing, head and wings trail the body, breathing in the Sticker preview and inside moves (saved stills stay still), seamless loops.
+- New `photo-mode/tools/check-loops.js` loop check.
+- Cache bumped to v15.
+
 ## 2026-12-01: DIBS Stickers get eyes that move
 
 - New 2D eye rig in the sticker renderer only (photo mode and the movie maker are unchanged). Every character's eyes are redrawn over the head, inside its transform, with flat paper eyelids (top lid with a tilt, bottom lid, thin ink edge, no gradients), pupils that follow the look, heart pupils, spiral pupils, happy ^ ^ arcs and wide eyes.

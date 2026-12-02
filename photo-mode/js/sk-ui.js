@@ -28,7 +28,7 @@
   if (!DP.PUPPETS[S.kind]) S.kind = 'dibs';
   function persist() { try { localStorage.setItem('dibs-stickers-settings', JSON.stringify(S)); } catch (e) {} }
 
-  var MODES = [{ id: 'sticker', name: 'Sticker' }, { id: 'reaction', name: 'Reaction GIF' }, { id: 'phrase', name: 'Say it on the app' }];
+  var MODES = [{ id: 'sticker', name: 'Sticker' }, { id: 'reaction', name: 'Reaction GIF' }, { id: 'phrase', name: 'Say it on the app', short: 'Say it' }];
   var PANELS = {
     sticker: [['who', 'Who'], ['pose', 'Pose'], ['extras', 'Extras'], ['words', 'Words'], ['look', 'Look'], ['save', 'Save']],
     reaction: [['who', 'Who'], ['move', 'Move'], ['extras', 'Extras'], ['words', 'Words'], ['look', 'Look'], ['save', 'Save']],
@@ -40,7 +40,7 @@
   function wantedSel() {
     var h = null;
     if (S.hold) { var p = S.hold.split(':'); h = { t: p[0], id: p.slice(1).join(':') }; }
-    return { kind: S.kind, color: S.color, emote: S.mode === 'phrase' ? '' : S.emote, hat: S.mode === 'phrase' ? '' : S.hat, neck: S.mode === 'phrase' ? '' : S.neck, hold: S.mode === 'phrase' ? null : h };
+    return { kind: S.kind, color: S.color, emote: S.mode === 'phrase' ? '' : S.emote, hat: S.mode === 'phrase' ? '' : S.hat, neck: S.mode === 'phrase' ? '' : S.neck, hold: S.mode === 'phrase' ? null : h, pointer: S.mode === 'phrase' };
   }
   function refreshLook() {
     var sel = wantedSel(), key = JSON.stringify(sel);
@@ -88,21 +88,29 @@
   function duration() {
     if (S.mode === 'reaction') return SK.moveFrames(S.move) / SK.FPS;
     if (S.mode === 'phrase') return SK.phraseDuration(model);
-    return 1;
+    return SK.STILL_FRAMES / SK.FPS;    // the breathing loop of a still, in the preview only
   }
-  function goodTime() { return S.mode === 'phrase' ? Math.max(0, duration() - 0.9) : duration() * 0.3; }
+  function goodTime() { return S.mode === 'phrase' ? Math.max(0, duration() - 0.9) : (S.mode === 'sticker' ? 0 : duration() * 0.3); }
+  /* the fit for the picture: the smallest box around every picture of the loop (cached on the look), so nothing is cut off */
+  function planFor(sceneFn, key) {
+    return SK.planFor(look, key + '|' + (S.caption || '') + '|' + (S.bubbleOn ? S.bubbleText : ''), sceneFn, { caption: S.caption || '', bubble: S.bubbleOn ? S.bubbleText : '' });
+  }
+  /* ov: {noShadow, bg, still (a saved sticker stays still, the preview breathes), popT (first loop of a video: the emote pops in once)} */
   function renderAt(cv, W, H, t, ov) {
     if (!look) return false;
-    var st = styleFor(ov), m = S.mode, ctx = cv.getContext('2d');
+    ov = ov || {};
+    var st = styleFor(ov), m = S.mode;
     if (m === 'sticker') {
-      var pv = poseValues(), sc = SK.stillScene(pv, S.emote, S.eyes);
-      SK.drawReactionFrame(cv, W, H, look, sc, st, { still: true, caption: S.caption || '', bubble: S.bubbleOn ? S.bubbleText : '', lift: pv.hop * 32, emote: !!S.emote });
+      var pv = poseValues(), anim = ov.still ? null : Math.floor(t * SK.FPS + 1e-6), sc = SK.stillScene(pv, S.emote, S.eyes, anim);
+      var plan = planFor(function () { return SK.stillLoop(pv, S.emote); }, 's|' + S.emote + '|' + [pv.head, pv.wingA, pv.wingB, pv.lean, pv.bend, pv.hop, pv.look].join(','));
+      SK.drawReactionFrame(cv, W, H, look, sc, st, { plan: plan });
     } else if (m === 'reaction') {
-      var mv = SK.moveInfo(S.move), sc2 = SK.frameAt(S.move, t, S.emote, S.eyes);
-      SK.drawReactionFrame(cv, W, H, look, sc2, st, { caption: S.caption || '', bubble: S.bubbleOn ? S.bubbleText : '', lift: mv.lift, emote: !!(S.emote || mv.emote) });
+      var sc2 = SK.frameAt(S.move, t, S.emote, S.eyes, { popT: ov.popT });
+      var plan2 = planFor(function () { return SK.moveLoop(S.move, S.emote); }, 'r|' + S.move + '|' + S.emote);
+      SK.drawReactionFrame(cv, W, H, look, sc2, st, { plan: plan2 });
     } else {
       if (!model || !modelReady) return false;
-      var L = layoutFor(W, H), P = SK.phraseState(model, L, t, { bubble: S.say });
+      var L = layoutFor(W, H), P = SK.phraseState(model, L, t, { bubble: S.say, look: look });
       SK.drawPhrase(cv, W, H, look, P, { edge: st.edge, shadow: st.shadow, backdrop: st.backdrop });
     }
     return true;
@@ -125,7 +133,7 @@
   }
   function curT() { return playing ? ((performance.now() - t0) / 1000) % Math.max(0.1, duration()) : pausedT; }
   function tick() {
-    var t = S.mode === 'sticker' ? 0 : curT(), f = Math.floor(t * SK.FPS + 1e-6);
+    var t = (S.mode === 'sticker' && !playing) ? 0 : curT(), f = Math.floor(t * SK.FPS + 1e-6);
     if (dirty || f !== lastFrame) {
       if (renderAt(pv, pv.width, pv.height, t, null)) { dirty = false; lastFrame = f; }
     }
@@ -225,11 +233,15 @@
   }
 
   function renderModes() {
-    $('modes').innerHTML = MODES.map(function (o) { return '<button type="button" class="chip" role="tab" data-mode="' + o.id + '" aria-selected="' + (S.mode === o.id) + '" aria-pressed="' + (S.mode === o.id) + '">' + o.name + '</button>'; }).join('');
+    $('modes').innerHTML = MODES.map(function (o) {
+      var label = o.short ? '<span class="full">' + o.name + '</span><span class="short" aria-hidden="true">' + o.short + '</span>' : o.name;
+      return '<button type="button" class="chip" role="tab" data-mode="' + o.id + '" aria-label="' + o.name + '" aria-selected="' + (S.mode === o.id) + '" aria-pressed="' + (S.mode === o.id) + '">' + label + '</button>';
+    }).join('');
   }
   function renderTabs() {
     var list = PANELS[S.mode];
     if (!list.some(function (p) { return p[0] === S.panel; })) S.panel = list[0][0];
+    $('panelTabs').setAttribute('data-n', list.length);
     $('panelTabs').innerHTML = list.map(function (p) { return '<button type="button" class="chip" role="tab" data-panel="' + p[0] + '" aria-selected="' + (S.panel === p[0]) + '" aria-pressed="' + (S.panel === p[0]) + '">' + p[1] + '</button>'; }).join('');
   }
   function renderPanel() {
@@ -364,7 +376,7 @@
   function thumbOf(cv, px) { var t = document.createElement('canvas'), r = cv.width / cv.height; t.width = r >= 1 ? px : Math.round(px * r); t.height = r >= 1 ? Math.round(px / r) : px; t.getContext('2d').drawImage(cv, 0, 0, t.width, t.height); return t.toDataURL('image/png'); }
   function paintSticker(size) {
     var cv = document.createElement('canvas'); cv.width = cv.height = size;
-    renderAt(cv, size, size, 0, null);
+    renderAt(cv, size, size, 0, { still: true });
     return cv;
   }
   function savePng() {
@@ -448,7 +460,7 @@
       var el = (performance.now() - start) / 1000;
       if (job && job.cancelled || el >= secs) { try { rec.stop(); } catch (e) {} return; }
       var t = el % dur, f = Math.floor(t * SK.FPS + 1e-6);
-      if (f !== last) { renderAt(cache, W, H, t, { bg: bg }); last = f; }
+      if (f !== last) { renderAt(cache, W, H, t, { bg: bg, popT: el < dur ? t : undefined }); last = f; }
       octx.drawImage(cache, 0, 0);
       setProgress(el / secs);
       setTimeout(loop, 16);
@@ -565,7 +577,7 @@
   });
 
   /* ---------- go ---------- */
-  window.SKUI = { state: S, set: function (k, v) { setKey(k, v); renderAll(); }, ready: false };
+  window.SKUI = { state: S, set: function (k, v) { setKey(k, v); renderAll(); }, ready: false, renderAt: renderAt, duration: duration, look: function () { return look; }, model: function () { return model; }, modelReady: function () { return modelReady; }, refreshLook: refreshLook, refreshModel: refreshModel };
   renderAll();
   refreshModel();
   (DP.fontReady ? DP.fontReady() : Promise.resolve()).then(refreshLook).then(function () {
