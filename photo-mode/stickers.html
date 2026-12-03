@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DIBS Stickers</title>
+<meta name="description" content="Make Dibs stickers, reaction GIFs and a Say it on the app clip as paper cardboard cutouts. Works offline.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fbf6ea">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="manifest" href="stickers.webmanifest">
+<link rel="icon" href="../img/icons/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/stickers.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>DIBS Stickers</h1>
+    <nav class="links" aria-label="Other tools">
+      <a class="btn" href="index.html">Photo mode</a>
+      <a class="btn" href="movie.html">Movie maker</a>
+      <a class="btn" href="puppet.html">Puppets</a>
+      <button type="button" class="btn" id="packBtn">My pack (0)</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <section class="left" aria-label="Preview">
+      <div class="stagewrap">
+        <div id="stage" class="stage" data-checker="true">
+          <canvas id="pv" aria-label="Preview of your sticker"></canvas>
+          <div id="safe" class="safe" aria-hidden="true" hidden></div>
+        </div>
+        <div class="stagebar">
+          <button type="button" class="btn small" id="playBtn">Pause</button>
+          <button type="button" class="btn small" id="guideBtn" aria-pressed="false" hidden>TikTok safe area</button>
+          <p id="pvHelp" class="help"></p>
+        </div>
+      </div>
+    </section>
+    <section class="right">
+      <div id="modes" class="modes" role="tablist" aria-label="What to make"></div>
+      <div id="panelTabs" class="ptabs" role="tablist" aria-label="Settings"></div>
+      <div id="panel" class="panel" role="tabpanel"></div>
+      <p id="msg" class="msg" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+</div>
+
+<div id="progressModal" class="modal" hidden>
+  <div class="dlg small" role="dialog" aria-modal="true" aria-labelledby="prTitle">
+    <h2 id="prTitle">Making it</h2>
+    <progress id="prBar" max="100" value="0"></progress>
+    <p id="prText" class="help"></p>
+    <div class="dlgbtns"><button type="button" class="btn" id="prCancel">Cancel</button></div>
+  </div>
+</div>
+
+<div id="resultModal" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+    <h2 id="resTitle">Done</h2>
+    <div class="resimg" id="resBox"></div>
+    <p id="resInfo" class="help"></p>
+    <p id="resHelp" class="help"></p>
+    <div class="dlgbtns">
+      <a id="resDownload" class="btn primary" download="dibs.png" href="#">Save</a>
+      <button type="button" id="resShare" class="btn" hidden>Share</button>
+      <button type="button" id="resAdd" class="btn">Add to pack</button>
+      <button type="button" id="resClose" class="btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="packModal" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="pkTitle">
+    <h2 id="pkTitle">My pack</h2>
+    <p id="pkHelp" class="help"></p>
+    <div id="pkList" class="pklist"></div>
+    <div class="dlgbtns">
+      <button type="button" id="pkExport" class="btn primary">Export pack (.zip)</button>
+      <button type="button" id="pkStarter" class="btn">Add starter pack (12 stickers)</button>
+      <button type="button" id="pkClose" class="btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<noscript><p style="padding:24px">DIBS Stickers needs JavaScript.</p></noscript>
+<script src="vendor/three.min.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/craft.js"></script>
+<script src="js/puppets.js"></script>
+<script src="../js/board-data.js"></script>
+<script src="js/sk-render.js"></script>
+<script src="js/sk-backdrops.js"></script>
+<script src="js/sk-anim.js"></script>
+<script src="js/sk-ci-art.js"></script>
+<script src="js/sk-checkin.js"></script>
+<script src="js/sk-gif.js"></script>
+<script src="js/sk-zip.js"></script>
+<script src="js/sk-mp4.js"></script>
+<script src="js/sk-ui.js"></script>
+</body>
+</html>

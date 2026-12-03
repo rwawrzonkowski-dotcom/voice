@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DIBS Puppet Studio</title>
+<meta name="description" content="Play Dibs and friends as live paper cardboard puppets with an Xbox controller, record a take with your voice, and save videos for TikTok, Instagram and your editor. Works offline.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fbf6ea">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="manifest" href="puppet.webmanifest">
+<link rel="icon" href="../img/icons/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/stickers.css">
+<link rel="stylesheet" href="css/puppet.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>DIBS Puppet Studio</h1>
+    <nav class="links" aria-label="Other tools">
+      <a class="btn" href="index.html">Photo mode</a>
+      <a class="btn" href="movie.html">Movie maker</a>
+      <a class="btn" href="stickers.html">Stickers</a>
+      <button type="button" class="btn" id="helpBtn">Controls</button>
+    </nav>
+  </header>
+  <div class="layout">
+    <section class="left" aria-label="Stage">
+      <div class="stagewrap">
+        <div id="stage" class="stage checker">
+          <canvas id="pv" aria-label="Live puppet stage"></canvas>
+          <div id="hud" class="hud" aria-hidden="true"></div>
+          <div id="recbar" class="recbar" hidden><i class="recdot" aria-hidden="true"></i><span id="recTime">0:00</span></div>
+          <div id="count" class="count" hidden aria-live="assertive"></div>
+          <p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
+        </div>
+        <div class="stagebar" id="bar"></div>
+        <div id="touch" class="touchbar" hidden aria-label="On-screen controls">
+          <button type="button" class="btn" data-hold="mouth">Mouth (hold)</button>
+          <button type="button" class="btn" data-hold="blink">Blink (hold)</button>
+          <button type="button" class="btn" data-tap="hop">Hop</button>
+          <button type="button" class="btn" data-tap="emote">Emote</button>
+        </div>
+        <div class="stagebar2">
+          <div class="grp" role="group" aria-label="Backdrop" id="bdChips"></div>
+          <div class="grp" role="group" aria-label="Shape" id="shChips"></div>
+        </div>
+        <p id="msg" class="msg" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+    <section class="right">
+      <div id="panelTabs" class="ptabs" role="tablist" aria-label="Settings" data-n="4"></div>
+      <div id="panel" class="panel" role="tabpanel"></div>
+    </section>
+  </div>
+</div>
+
+<div id="helpModal" class="modal" hidden>
+  <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="hlTitle">
+    <h2 id="hlTitle">Controls</h2>
+    <p class="help">Xbox controller, standard buttons. Plug it in or pair it, then press any button. Every button can be changed with Change buttons.</p>
+    <div id="helpBody"></div>
+    <div class="dlgbtns"><button type="button" class="btn" id="remapBtn">Change buttons</button><button type="button" class="btn" id="helpClose">Close</button></div>
+  </div>
+</div>
+
+<div id="remapModal" class="modal" hidden>
+  <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="rmTitle">
+    <h2 id="rmTitle">Change buttons</h2>
+    <p id="rmHelp" class="help">Press Change, then press the button you want on your controller. It is saved in this browser.</p>
+    <div id="rmList" class="rmlist"></div>
+    <div class="dlgbtns"><button type="button" class="btn" id="rmReset">Back to the usual buttons</button><button type="button" class="btn primary" id="rmClose">Done</button></div>
+  </div>
+</div>
+
+<div id="saveModal" class="modal" hidden>
+  <div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="svTitle">
+    <h2 id="svTitle">Save your take</h2>
+    <p id="svInfo" class="help"></p>
+    <div id="svBody"></div>
+    <div class="dlgbtns"><button type="button" class="btn" id="svClose">Close</button></div>
+  </div>
+</div>
+
+<div id="progressModal" class="modal" hidden>
+  <div class="dlg small" role="dialog" aria-modal="true" aria-labelledby="prTitle">
+    <h2 id="prTitle">Making it</h2>
+    <progress id="prBar" max="100" value="0"></progress>
+    <p id="prText" class="help"></p>
+    <div class="dlgbtns"><button type="button" class="btn" id="prCancel">Cancel</button></div>
+  </div>
+</div>
+
+<div id="resultModal" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+    <h2 id="resTitle">Done</h2>
+    <div class="resimg" id="resBox"></div>
+    <p id="resInfo" class="help"></p>
+    <p id="resHelp" class="help"></p>
+    <div class="dlgbtns">
+      <a id="resDownload" class="btn primary" download="dibs.mp4" href="#">Save</a>
+      <button type="button" id="resShare" class="btn" hidden>Save to Photos or share</button>
+      <button type="button" id="resExtra" class="btn" hidden>Save the voice (.wav)</button>
+      <button type="button" id="resClose" class="btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="openFile" accept=".dibstake,application/zip" hidden>
+<noscript><p style="padding:24px">DIBS Puppet Studio needs JavaScript.</p></noscript>
+<script src="vendor/three.min.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/craft.js"></script>
+<script src="js/puppets.js"></script>
+<script src="../js/board-data.js"></script>
+<script src="js/sk-render.js"></script>
+<script src="js/pp-mouth.js"></script>
+<script src="js/sk-backdrops.js"></script>
+<script src="js/sk-anim.js"></script>
+<script src="js/sk-zip.js"></script>
+<script src="js/sk-mp4.js"></script>
+<script src="js/pp-rig.js"></script>
+<script src="js/pp-export.js"></script>
+<script src="js/pp-ui.js"></script>
+</body>
+</html>
