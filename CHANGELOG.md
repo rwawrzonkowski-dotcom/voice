@@ -2,6 +2,10 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-03: Puppet Studio controller detection
+
+- Rich reported the Xbox controller was not recognized after the Set maker went live. Not reproduced with a simulated controller; made detection sturdier: the main loop now starts at once (not after the first character loads), each part of a frame runs on its own so an error elsewhere can't stop the controller being read, the page listens for `gamepadconnected`, and the Controller tab says what it sees (no Gamepad support, or the last problem). Cache v20.
+
 ## 2026-12-03: DIBS Puppet Studio Set maker
 
 - New Set tab in Puppet Studio: pick a wall (Classroom, City, City on the L, Classroom wall, Brick wall, Sky, paper colors, Green screen, Transparent or your own picture) and a floor (wood, tile, sidewalk, grass), then drop in flat cut-paper props with the same white die-cut, cardboard edge and hard shadow as the puppets: chalkboard, calendar, clock, window, bookshelf, desk, chair, plant, VOICE tablet, L train car, The L, L platform sign, lamp post, bench, tree, fire hydrant, hot dog stand, mailbox and bus stop sign. Your own pictures work as a wall or as cutout props.
