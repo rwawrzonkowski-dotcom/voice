@@ -2,6 +2,53 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-02: DIBS Stickers video export for TikTok and Instagram
+
+- New `photo-mode/js/sk-mp4.js`, used for every video export (reaction, Say it, check-in and whole check-in): where `VideoEncoder` exists the page renders each frame itself at exactly 30 frames a second (no real-time recording) and writes a standard faststart MP4 with its own muxer: H.264 Main@4.0 (falls back to Baseline or High), yuv420p limited range with BT.709 colour tags, constant 1/30 s spacing, keyframe every second, about 8 Mbps. A silent AAC-LC stereo track is added when `AudioEncoder` can do AAC; otherwise video only.
+- Without `VideoEncoder` the old MediaRecorder path is kept, but now driven with `requestFrame()` at a steady 30 frames a second.
+- Fixes MP4s that played on an iPhone but were not accepted properly by TikTok and Instagram (full range yuvj420p, about 4.6 fps, irregular timestamps). Shapes and layouts are unchanged.
+- Added to the service worker and the standalone build. Cache bumped to v17.
+
+## 2026-12-02: DIBS Stickers round 2
+
+- Backdrops: the L on its tracks, Lakefront, Skyline at dusk and a Classroom calendar wall, all flat cut paper (`js/sk-backdrops.js`). Caption styles: paper label, L station sign, torn tape strip.
+- Starter pack button: 12 ready transparent stickers (hi, thanks, yes, no, love, mad, sad, sleepy, LOL, wow, help, more) go into the pack and its zip.
+- Say it on the app: new staging (tablet raised to use the whole frame, the character stands below or beside it and points with a long paper pointer, so no tile is covered).
+- Extra words for Say it: searchable Add words picker over the 45 board words and all 88 app symbols, own word tiles (typed word, word-type color, optional picture from the device kept in this browser), board size Small 12, Medium 24, Full 45 or Only my words, saved word sets.
+- New fourth mode Check-in: the character answers the morning meeting questions on a paper copy of the VOICE app screens (words and tile colors copied from the Days, Months and Weather screens), with an animation for each answer: Day (tear-off calendar), Month (wall calendar flips), Year (odometer), Weather (12 scenes), Temperature (thermometer) and Attendance (pocket chart, typed name). GIF, video and picture for each, and a Whole check-in video of all six. `tools/check-loops.js` checks the check-in loops too.
+- Cache bumped to v16.
+
+## 2026-12-02: DIBS Stickers polish
+
+- Auto-fit: the whole sticker (every pose of a loop, emote, bubble, caption, outline, cardboard edge, shadow) is measured and fitted to about 85 percent of the frame for every character, pose and move, in the preview and in every export. Nothing is clipped.
+- One-piece cutout: one white die-cut and one crisp, thicker corrugated cardboard edge (down and right only, no fuzzy edge) for the whole character, thin ink seams between parts, brads kept.
+- Emotes stay in the picture the whole loop and bob; they pop in once only in the first loop of a video.
+- Say it on the app: bigger character beside the board holding the paper pointer, tip on each tile as it presses in; sentence bar and chips 1.5 times bigger; end with a flash, paper sound lines from a speaker button, a proud bounce and the bubble.
+- Phone: mode and panel tabs fit on screen with no sideways scroll (Say it on the app shows as Say it); checked at 390 and 360 px.
+- Eyes: cream eye-whites and thicker lid lines (Wacker, Sue, Monty, Ivy, and the rest); the two eyes can differ: Confused has a raised brow and uneven lids, new Wink move (19 moves) and Wink in the Eyes choice.
+- One ink weight scale for characters, tiles, tablet, bubbles and captions.
+- Animation: crouch before hops, squash and stretch on landing, head and wings trail the body, breathing in the Sticker preview and inside moves (saved stills stay still), seamless loops.
+- New `photo-mode/tools/check-loops.js` loop check.
+- Cache bumped to v15.
+
+## 2026-12-01: DIBS Stickers get eyes that move
+
+- New 2D eye rig in the sticker renderer only (photo mode and the movie maker are unchanged). Every character's eyes are redrawn over the head, inside its transform, with flat paper eyelids (top lid with a tilt, bottom lid, thin ink edge, no gradients), pupils that follow the look, heart pupils, spiral pupils, happy ^ ^ arcs and wide eyes.
+- Natural blinks (three pictures) at a fixed place in each move's loop so GIFs stay seamless; stills are never mid blink. Mad squints with angled lids, Sad droops with pupils down, Sleepy half closes slowly and snaps open, Love has heart pupils, Laugh, Hop for joy and Celebrate close to happy arcs on the beats, Thank you shuts the eyes in the bow, Spin blinks when edge-on.
+- Two new moves: Confused (pupils orbit, question mark) and Surprised (wide eyes, small pupils, exclaim). 18 moves in all.
+- Extras panel has an Eyes choice (Auto, Open, Happy, Squint, Sad, Sleepy, Wide, Hearts, Spiral, Look up, Look left, Look right). Auto follows the emote or the move.
+- Say it on the app blinks, looks up at the tile being tapped and ends with happy eyes.
+- Cache bumped to v14.
+
+## 2026-12-01: DIBS Stickers (stickers, reaction GIFs, Say it on the app)
+
+- New offline page `photo-mode/stickers.html`, linked as Stickers from photo mode and the movie maker. Dibs, Wacker, the pigeon and the Chicago critters as 2D cardboard cutouts: white die-cut, corrugated brown edge, brass brads and a hard paper shadow.
+- Sticker mode saves a transparent PNG (512, 618 or 1080 px) with a pose, emote, hat, scarf, held item, caption and speech bubble.
+- Reaction GIF mode has 16 looping moves. It saves a GIF (transparent for GIPHY stickers, or on a backdrop; no dithering) or an .mp4 / .webm video for TikTok and Reels (1080 by 1920 or square).
+- Say it on the app mode shows a character tapping the words of a typed phrase on a small cardboard VOICE board while the sentence builds up, saved as a GIF or video.
+- My pack keeps items on the device and exports a .zip with iMessage and WhatsApp sizes, a tray icon and a how-to.
+- Own GIF encoder and ZIP writer, no libraries. `photo-mode/tools/build-stickers-standalone.js` builds one self-contained HTML file.
+- Offline cache is now `dibs-photo-mode-v13`.
 ## 2026-12-01: Trademarks
 
 Richard claimed V.O.I.C.E., Variable Output for Individualized Communication and Expression, Find your V.O.I.C.E.!, VOICE Pro, Dibs and the V.O.I.C.E. logos as trademarks (decided in the app's session, Beta 3.52/3.53). Rule: every logo shown as a logo carries ™; tiny icons (browser tab, Home Screen) don't. Not legal advice; the attorney checks before the App Store.
