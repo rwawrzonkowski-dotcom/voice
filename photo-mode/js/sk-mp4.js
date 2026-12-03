@@ -2,11 +2,11 @@
    Every frame is drawn by the page at exactly 30 frames a second (frame i is at i/30 s, 33333 microseconds long) and encoded with
    WebCodecs VideoEncoder (H.264 Main@4.0, falling back to Baseline or High), as fast as the device can: nothing is recorded in real time.
    Our own muxer writes a standard, non-fragmented MP4 with the moov box BEFORE the mdat box (faststart), BT.709 limited range colour tags,
-   a constant 1/30 s frame spacing and, where AudioEncoder can do AAC-LC, a silent stereo 44.1 kHz audio track.
+   a constant 1/30 s frame spacing and, where AudioEncoder can do AAC-LC, a stereo 44.1 kHz audio track: silent, or the given audio (o.audio).
    No libraries, nothing is fetched.
    API: SK.mp4.supported() -> boolean (sync check for VideoEncoder and VideoFrame)
-        SK.mp4.encode({ width, height, frames, draw(i, ctx, canvas), onProgress(0..1), isCancelled() })
-          -> Promise<{ blob, codec, audio }>. Rejects with err.code 'unsupported' (no usable H.264 encoder), 'cancelled' or 'failed'.
+        SK.mp4.encode({ width, height, frames, draw(i, ctx, canvas), onProgress(0..1), isCancelled(), audio })
+          -> Promise<{ blob, codec, audio, voice }> (audio: a track was written, voice: it holds the given audio). Rejects with err.code 'unsupported' (no usable H.264 encoder), 'cancelled' or 'failed'.
         SK.mp4.mux(video, audio) -> Blob (exposed for tests). */
 (function () {
   'use strict';
@@ -158,8 +158,9 @@
     return next();
   }
 
-  /* silent AAC-LC stereo 44.1 kHz for the given seconds; resolves to { description, samples } or null (never rejects) */
-  function silentAudio(seconds, onTick) {
+  /* AAC-LC stereo 44.1 kHz for the given seconds; resolves to { description, samples } or null (never rejects).
+     pcm = null for silence, or { l, r } Float32Arrays at 44.1 kHz (shorter is padded with silence, longer is cut). */
+  function silentAudio(seconds, pcm) {
     var cfg = { codec: 'mp4a.40.2', sampleRate: ATS, numberOfChannels: 2, bitrate: 128000, aac: { format: 'aac' } };
     if (typeof window.AudioEncoder !== 'function' || typeof window.AudioData !== 'function') return Promise.resolve(null);
     var want = Math.floor(seconds * ATS / AAC_FRAME);
@@ -178,11 +179,13 @@
             error: function () { finish(null); }
           });
           enc.configure(cfg);
-          timer = setTimeout(function () { finish(null); }, 30000);
+          timer = setTimeout(function () { finish(null); }, 180000);
           var total = want * AAC_FRAME, pos = 0, BLOCK = 4096;
           while (pos < total) {
             var nf = Math.min(BLOCK, total - pos);
-            var ad = new AudioData({ format: 'f32-planar', sampleRate: ATS, numberOfFrames: nf, numberOfChannels: 2, timestamp: Math.round(pos * 1e6 / ATS), data: new Float32Array(nf * 2) });
+            var block = new Float32Array(nf * 2);
+            if (pcm && pos < pcm.l.length) { var take = Math.min(nf, pcm.l.length - pos); block.set(pcm.l.subarray(pos, pos + take), 0); block.set((pcm.r || pcm.l).subarray(pos, pos + take), nf); }
+            var ad = new AudioData({ format: 'f32-planar', sampleRate: ATS, numberOfFrames: nf, numberOfChannels: 2, timestamp: Math.round(pos * 1e6 / ATS), data: block });
             enc.encode(ad); ad.close(); pos += nf;
           }
           enc.flush().then(function () {
@@ -222,8 +225,17 @@
   }
   var I420_COLOR = { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false };
 
+  /* o.audio: an AudioBuffer at 44.1 kHz (any channel count) or { l, r } Float32Arrays; anything else means a silent track */
+  function pcmOf(a) {
+    try {
+      if (!a) return null;
+      if (a.getChannelData) { if (a.sampleRate !== ATS) return null; return { l: a.getChannelData(0), r: a.numberOfChannels > 1 ? a.getChannelData(1) : a.getChannelData(0) }; }
+      if (a.l && a.l.length) return { l: a.l, r: a.r || a.l };
+    } catch (e) {}
+    return null;
+  }
   function encode(o) {
-    var W = o.width, H = o.height, n = o.frames;
+    var W = o.width, H = o.height, n = o.frames, pcm = pcmOf(o.audio);
     if (!supported()) return Promise.reject(fail('unsupported', 'no VideoEncoder'));
     return pickVideoConfig(W, H).then(function (cfg) {
       return new Promise(function (resolve, reject) {
@@ -269,7 +281,7 @@
             if (err) throw err;
             if (!descr || samples.length !== n) throw new Error('the encoder gave ' + samples.length + ' of ' + n + ' frames');
             try { enc.close(); } catch (x) {}
-            return silentAudio(n / FPS, tick);
+            return silentAudio(n / FPS, pcm);
           }).then(function (audio) {
             if (closed) return;
             tick(0.98);
@@ -280,7 +292,7 @@
             }
             var blob = mux({ width: W, height: H, description: descr, samples: vs }, audio);
             closed = true; tick(1);
-            resolve({ blob: blob, codec: cfg.codec, audio: !!audio });
+            resolve({ blob: blob, codec: cfg.codec, audio: !!audio, voice: !!(audio && pcm) });
           }).then(null, function (e) { bail(e && e.code ? e : fail('failed', String(e && e.message || e))); });
         }
         step();

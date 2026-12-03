@@ -325,6 +325,7 @@
       partXform(ctx, id, def, pose, id === 'head' ? 0 : order++);
       drawCut(ctx, look.parts[id], 50, 50, 100, 100, { back: back });
       if (id === 'head' && !back && sc.eyes) SK.drawEyes(ctx, look, sc.eyes, !!def.side && pose.look > 0);
+      if (id === 'head' && !back && sc.mouth && SK.drawMouth) SK.drawMouth(ctx, look, sc.mouth, !!def.side && pose.look > 0);
       if (id === 'head' && !back && sc.glasses && SK.drawGlasses) SK.drawGlasses(ctx, look, sc.glasses);
       ctx.restore();
     }

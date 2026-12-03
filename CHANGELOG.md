@@ -2,6 +2,15 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-03: DIBS Puppet Studio
+
+- New offline page `photo-mode/puppet.html`, linked as Puppets from Photo mode, Movie maker and Stickers. Dibs and friends (all 8 characters) are live cardboard puppets played with an Xbox controller through the Gamepad API: sticks for head turn and tilt and for the pupils, triggers for the mouth and the eyelids, Y to switch the sticks to the arms, hold X to walk across the stage with a walk cycle, A to hop, B and the D-pad for emotes, LB and RB to change character, Menu to record, View for the next backdrop. Buttons can be remapped (saved in this browser), the keyboard works as a fallback, a second controller joins as Player 2, and a phone gets on-screen buttons.
+- New mouth rig `js/pp-mouth.js` (one line in `SK.drawChar`): every character gets a mouth that opens with a dark gap, drawn in head art coordinates. Mouth can follow the microphone level as well as the trigger.
+- Record with a 3, 2, 1 countdown (3 minutes at most), with the voice from the microphone. A take is stored as puppet numbers at exactly 30 frames a second plus the voice.
+- Save sheet: MP4 vertical and wide, green screen MP4, transparent PNG sequence zip with the voice and a README, voice .wav, and a `.dibstake` take file that opens again to re-render with another backdrop, shape or character. Backdrops: Classroom, City, City on the L, Green screen, Transparent.
+- `sk-mp4.js` takes an optional `audio` (AAC-LC when the browser can encode it; sticker exports are unchanged), `sk-zip.js` gained a streaming zip builder and a zip reader.
+- Added to the service worker. Cache bumped to v18.
+
 ## 2026-12-02: DIBS Stickers video export for TikTok and Instagram
 
 - New `photo-mode/js/sk-mp4.js`, used for every video export (reaction, Say it, check-in and whole check-in): where `VideoEncoder` exists the page renders each frame itself at exactly 30 frames a second (no real-time recording) and writes a standard faststart MP4 with its own muxer: H.264 Main@4.0 (falls back to Baseline or High), yuv420p limited range with BT.709 colour tags, constant 1/30 s spacing, keyframe every second, about 8 Mbps. A silent AAC-LC stereo track is added when `AudioEncoder` can do AAC; otherwise video only.
