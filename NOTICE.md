@@ -16,7 +16,7 @@ Symbol files are stored unmodified; the website sometimes shows them dimmed or r
 
 ## Richard Wawrzonkowski's own drawings
 
-The V.O.I.C.E. logo (`img/logo/`), Dibs the pigeon (`img/dibs/`), Wacker the falcon (`img/wacker/`) and the Chicago critters (Chance, Hiram, Ivy, Monty, Sue), their costumes and the L train drawings (`photo-mode/art/`) are © 2026 Richard Wawrzonkowski, all rights reserved from November 27, 2026. They are not offered under CC BY-SA. Copies of the Dibs and critter drawings released before that date were shared under CC BY-SA 4.0, and that license still applies to those earlier copies. The critters nod to Chicago animals and places but are original drawings, not affiliated with any team, school, museum or the CTA.
+The V.O.I.C.E. logo and the Find your V.O.I.C.E.! logos (`img/logo/`), Dibs the pigeon (`img/dibs/`), Wacker the falcon (`img/wacker/`) and the Chicago critters (Chance, Hiram, Ivy, Monty, Sue), their costumes and the L train drawings (`photo-mode/art/`) are © 2026 Richard Wawrzonkowski, all rights reserved from November 27, 2026. They are not offered under CC BY-SA. Copies of the Dibs and critter drawings released before that date were shared under CC BY-SA 4.0, and that license still applies to those earlier copies. The critters nod to Chicago animals and places but are original drawings, not affiliated with any team, school, museum or the CTA.
 
 V.O.I.C.E.™, Variable Output for Individualized Communication and Expression™, Find your V.O.I.C.E.!™, VOICE Pro™, Dibs™ and the V.O.I.C.E. logos™ are trademarks of Richard Wawrzonkowski (see `LICENSE`). The `-tm` files in `img/logo/` are the logo versions with the ™ sign, used wherever a logo is shown; the small browser and Home Screen icons stay without it.
 

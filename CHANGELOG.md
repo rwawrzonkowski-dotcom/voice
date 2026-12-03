@@ -2,6 +2,12 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-03: Find your V.O.I.C.E.! logos
+
+- Added two "Find your V.O.I.C.E.!™" logos, matching the trademark wording, to `img/logo/`: a round seal (`find-your-voice-seal-*`) and tilted word tiles in the app word colors (`find-your-voice-tiles-*`). Each comes as color (`-tm`), for dark backgrounds (`-dark-tm`), one color in ink (`-mono-tm`) and one color in white (`-mono-white-tm`). All carry the ™.
+- The lettering is drawn as shapes, so the files need no font and look the same offline and in other apps. Transparent backgrounds. Not used on any page yet.
+- `NOTICE.md` now names the Find your V.O.I.C.E.! logos with the V.O.I.C.E. logo.
+
 ## 2026-12-03: Puppet Studio controller detection
 
 - Rich reported the Xbox controller was not recognized after the Set maker went live. Not reproduced with a simulated controller; made detection sturdier: the main loop now starts at once (not after the first character loads), each part of a frame runs on its own so an error elsewhere can't stop the controller being read, the page listens for `gamepadconnected`, and the Controller tab says what it sees (no Gamepad support, or the last problem). Cache v20.
