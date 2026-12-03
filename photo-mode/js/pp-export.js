@@ -73,11 +73,11 @@
   /* ---------- the take file: a zip with take.json and the voice ---------- */
   PP.takeFile = function (take) {
     var z = SK.zipBuilder(), meta = {
-      format: 'dibs-puppet-take', v: 1, fps: PP.FPS, n: take.n, aspect: take.aspect, backdrop: take.backdrop, fields: PP.FIELDS, emotes: PP.EMOTES,
+      format: 'dibs-puppet-take', v: 1, fps: PP.FPS, n: take.n, aspect: take.aspect, backdrop: take.set ? take.set.wall : take.backdrop, fields: PP.FIELDS, emotes: PP.EMOTES,
       slots: take.slots.map(function (s) { return { kind: s.kind, color: s.color, data: s.data }; }),
       voice: take.voice && take.voice.blob ? { file: 'voice.' + take.voice.ext, mime: take.voice.mime, offsetMs: take.voice.offsetMs || 0 } : null, saved: new Date().toISOString()
     };
-    return z.add('take.json', JSON.stringify(meta)).then(function () { return take.voice && take.voice.blob ? z.add('voice.' + take.voice.ext, take.voice.blob) : null; }).then(function () { return z.finish(); });
+    return z.add('take.json', JSON.stringify(meta)).then(function () { return take.voice && take.voice.blob ? z.add('voice.' + take.voice.ext, take.voice.blob) : null; }).then(function () { return take.set ? PP.packSet(z, take.set, 'set/') : null; }).then(function () { return z.finish(); });
   };
   PP.readTake = function (blob) {
     return SK.readZip(blob).then(function (files) {
@@ -93,19 +93,24 @@
       var take = { fps: PP.FPS, n: meta.n, aspect: meta.aspect === '16:9' ? '16:9' : '9:16', backdrop: meta.backdrop || 'classroom', slots: meta.slots.map(function (s) { return { kind: s.kind, color: s.color || 0, data: s.data }; }), voice: null };
       if (meta.voice && files[meta.voice.file]) take.voice = { blob: new Blob([files[meta.voice.file]], { type: meta.voice.mime || 'audio/webm' }), mime: meta.voice.mime || 'audio/webm', ext: PP.extOfMime(meta.voice.mime), offsetMs: meta.voice.offsetMs || 0 };
       take.n = Math.min(take.n || 0, take.slots[0].data.length) || take.slots[0].data.length;
+      // the set the take was made in; an older take has none, so its backdrop becomes a plain set
+      take.set = PP.unpackSet(files, 'set/') || PP.cleanSet({ wall: take.backdrop, floor: 'none', props: [] });
+      take.backdrop = take.set.wall;
       return take;
     });
   };
 
   /* ---------- video ---------- */
   function canvasBlob(cv) { return new Promise(function (res) { cv.toBlob(res, 'image/png'); }); }
+  /* how a take's set is drawn in an export: o.bg 'green' or 'none' replaces the wall and floor, o.props false leaves the props out, o.solid turns a see-through wall into cream paper */
+  function setOpts(take, o) { return { set: take.set, bg: o.bg, solid: !!o.solid, props: o.props !== false }; }
   /* MP4 from the take, frame by frame. o = { aspect, backdrop, audio (AudioBuffer or null), onProgress, isCancelled } -> { blob, audio, voice, w, h } */
   PP.exportMp4 = function (take, o) {
     var sz = PP.sizeFor(o.aspect);
-    return PP.loadLooks(PP.takeKinds(take)).then(function () {
+    return Promise.all([PP.loadLooks(PP.takeKinds(take)), PP.ready(take.set)]).then(function () {
       return SK.mp4.encode({
         width: sz.w, height: sz.h, frames: take.n, audio: o.audio || null, onProgress: o.onProgress, isCancelled: o.isCancelled,
-        draw: function (i, ctx) { PP.drawFrame(ctx, sz.w, sz.h, PP.frameOf(take, i), o.backdrop); }
+        draw: function (i, ctx) { PP.drawFrame(ctx, sz.w, sz.h, PP.frameOf(take, i), null, setOpts(take, o)); }
       });
     }).then(function (r) { r.w = sz.w; r.h = sz.h; return r; });
   };
@@ -115,12 +120,12 @@
     cv.width = sz.w; cv.height = sz.h;
     var ctx = cv.getContext('2d');
     function pad(n) { var s = String(n); while (s.length < 5) s = '0' + s; return s; }
-    return PP.loadLooks(PP.takeKinds(take)).then(function () {
+    return Promise.all([PP.loadLooks(PP.takeKinds(take)), PP.ready(take.set)]).then(function () {
       return new Promise(function (resolve, reject) {
         (function step() {
           if (o.isCancelled && o.isCancelled()) { var e = new Error('cancelled'); e.code = 'cancelled'; return reject(e); }
           if (i >= take.n) return resolve();
-          PP.drawFrame(ctx, sz.w, sz.h, PP.frameOf(take, i), 'none');
+          PP.drawFrame(ctx, sz.w, sz.h, PP.frameOf(take, i), null, { set: take.set, bg: 'none', props: o.props !== false });
           canvasBlob(cv).then(function (b) { return z.add('frames/' + pad(i + 1) + '.png', b); }).then(function () {
             i++; if (o.onProgress) o.onProgress(0.9 * i / take.n);
             if (i % 4 === 0) setTimeout(step, 0); else step();
@@ -153,7 +158,7 @@
     if (!cv.captureStream || !window.MediaRecorder) return Promise.reject(new Error('This browser cannot record video here.'));
     var mimes = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'], mime = '', i;
     for (i = 0; i < mimes.length; i++) if (MediaRecorder.isTypeSupported(mimes[i])) { mime = mimes[i]; break; }
-    return PP.loadLooks(PP.takeKinds(take)).then(function () {
+    return Promise.all([PP.loadLooks(PP.takeKinds(take)), PP.ready(take.set)]).then(function () {
       var stream = cv.captureStream(30), ac = null, src = null;
       if (o.audio && AC) {
         ac = new AC(); var dest = ac.createMediaStreamDestination(); src = ac.createBufferSource(); src.buffer = o.audio; src.connect(dest);
@@ -170,7 +175,7 @@
         (function tick() {
           var t = (performance.now() - t0) / 1000, f = Math.floor(t * PP.FPS);
           if ((o.isCancelled && o.isCancelled()) || f >= take.n) { dead = !!(o.isCancelled && o.isCancelled()); try { rec.stop(); } catch (e) {} return; }
-          PP.drawFrame(ctx, sz.w, sz.h, PP.frameOf(take, f), o.backdrop);
+          PP.drawFrame(ctx, sz.w, sz.h, PP.frameOf(take, f), null, setOpts(take, o));
           if (o.onProgress) o.onProgress(f / take.n);
           requestAnimationFrame(tick);
         })();
