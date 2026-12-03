@@ -4,6 +4,7 @@ Newest first. Add a line here every time the site changes.
 
 ## 2026-12-03: Puppet Studio controller detection
 
+- Controller check: the Controller tab now shows a live readout of what the browser reports (each controller slot, id, mapping, connected, axes, pressed buttons, page focus, connect and disconnect events, any problem seen), for Rich's report that Chrome finds then drops the controller and DuckDuckGo misses sticks and triggers. Cache v21.
 - Rich reported the Xbox controller was not recognized after the Set maker went live. Not reproduced with a simulated controller; made detection sturdier: the main loop now starts at once (not after the first character loads), each part of a frame runs on its own so an error elsewhere can't stop the controller being read, the page listens for `gamepadconnected`, and the Controller tab says what it sees (no Gamepad support, or the last problem). Cache v20.
 
 ## 2026-12-03: DIBS Puppet Studio Set maker
