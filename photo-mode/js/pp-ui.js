@@ -160,22 +160,30 @@
 
   /* ---------- the loop ---------- */
   var frameNo = 0, tMs = [];
+  /* each part of a frame runs on its own, so a problem in one (a picture still loading, a panel) never stops the controller being read */
+  var loopErr = '';
+  function guard(name, fn) { try { fn(); } catch (e) { var m = name + ': ' + (e && e.message || e); if (m !== loopErr) { loopErr = m; if (window.console) console.error('Puppet Studio ' + m); } } }
+  var looping = false;
+  function startLoop() { if (!looping) { looping = true; requestAnimationFrame(loop); } }
   function loop(now) {
     requestAnimationFrame(loop);
     var dtReal = last ? (now - last) / 1000 : 1 / 60; last = now;
-    var inputs = PP.poll();
-    trackPads(inputs);
+    var inputs = { pads: [], kb: null };
+    guard('controller', function () { inputs = PP.poll(); });
     lastPads = inputs;
-    readLevel();
-    if (mode === 'review') playbackTick(now);
-    else simTick(dtReal, inputs);
+    guard('pads', function () { trackPads(inputs); });
+    guard('mic', readLevel);
+    guard('puppets', function () { if (mode === 'review') playbackTick(now); else simTick(dtReal, inputs); });
     var t0 = performance.now();
-    render();
+    guard('drawing', render);
     var ms = performance.now() - t0;
     tMs.push(ms); if (tMs.length > 30) tMs.shift();
-    if (++frameNo % 30 === 0) adaptQuality();
-    updateLive();
+    if (++frameNo % 30 === 0) guard('quality', adaptQuality);
+    guard('status', updateLive);
   }
+  /* Chrome and Safari announce a controller once a button is pressed; make sure the loop is running and the panels say so */
+  window.addEventListener('gamepadconnected', function (e) { startLoop(); if (e && e.gamepad && !padNames[e.gamepad.index]) toast('Controller found: ' + shortId(e.gamepad.id)); });
+  window.addEventListener('gamepaddisconnected', function () { guard('pads', function () { renderPanel(); renderBar(); }); });
   function trackPads(inputs) {
     var n = inputs.pads.length;
     inputs.pads.forEach(function (p) { if (!padNames[p.index]) { padNames[p.index] = p.id; toast('Controller connected: ' + shortId(p.id)); } });
@@ -496,7 +504,10 @@
     else if (b.getAttribute('data-color') !== null) setKind(i, sl.kind, parseInt(b.getAttribute('data-color'), 10));
   });
   function padStatusText() {
-    if (!padCount) return 'No controller found. Connect an Xbox controller with Bluetooth or a cable and press any button. The keyboard works too (see Keyboard keys).';
+    if (!padCount) {
+      if (!navigator.getGamepads) return 'This browser cannot read controllers. Try Chrome or Edge on a computer. The keyboard works too (see Keyboard keys).';
+      return 'No controller found. Connect an Xbox controller with Bluetooth or a cable, click this page once, then press any button on the controller. The keyboard works too (see Keyboard keys).' + (loopErr ? ' Problem seen: ' + loopErr : '');
+    }
     return lastPads.pads.map(function (p, i) { return 'Player ' + (i + 1) + ': ' + shortId(p.id); }).join('. ') + '.';
   }
   function diagramSvg() {
@@ -709,8 +720,9 @@
     wset.wall = w.wall; wset.wallPic = w.wallPic; wset.floor = w.floor; wset.floorY = w.floorY; wset.pics = w.pics; wset.props = w.props; wset._bg = null; PP.invalidateBg(); S.backdrop = w.wall; renderBar(); renderPanel();
   }, function () {});
   layoutStage(); renderBar(); renderPanel(); updateTouch();
+  // the loop starts right away so the controller is read even before every picture has loaded
+  startLoop();
   PP.loadLooks(S.kinds.map(function (k) { return k; }).slice(0, 1)).then(function () {
-    requestAnimationFrame(loop);
     // the other characters in the background, so the pictures in Puppets fill in
     PP.loadLooks(KINDS.map(function (k) { return { kind: k, color: 0 }; })).then(function () { renderPanel(); });
   }, function (e) { say('Could not draw the puppets: ' + (e && e.message || e), true); });
