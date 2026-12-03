@@ -65,3 +65,12 @@
   .stagebar2{margin-top:6px}
   .panel{min-height:0}
 }
+
+/* the Set tab */
+.propgrid .chip.thumb img,.wallgrid .chip.thumb img{object-fit:contain}
+.propgrid .chip.thumb,.wallgrid .chip.thumb{min-width:76px;flex:0 0 auto}
+.propgrid .chip.thumb{min-height:84px}
+.wallgrid .chip.thumb{font-size:11px;min-height:80px}
+.wallgrid .chip.thumb img{border:2px solid var(--ink);border-radius:6px}
+#setbar .chip{min-height:44px;padding:0 12px}
+#setbar .chip:disabled{opacity:.45}

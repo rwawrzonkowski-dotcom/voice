@@ -87,10 +87,13 @@
   /* ---------- the stage: where a puppet stands and how big it is ---------- */
   var STYLE = { outline: 'thick', edge: 'cardboard', shadow: true, brads: true };
   PP.unitFor = function (W, H) { return Math.min(W * 0.62, H * 0.5) / 100; };
+  /* depth: z (0.8 far .. 1.1 near) puts the feet at a height on the floor, and a prop's base y says the same thing the other way round, so puppets and props sort and scale alike */
+  PP.depthY = function (z) { return 0.86 + (z - 1) * 0.3; };
+  PP.zOfY = function (y) { return 1 + (y - 0.86) / 0.3; };
   PP.place = function (W, H, ps) {
     var u = PP.unitFor(W, H) * ps.z, half = 50 * u;
     var range = Math.max(0, W / 2 - half * 0.9);
-    return { u: u, cx: W / 2 + clamp(ps.x, -1, 1) * range, by: H * (0.86 + (ps.z - 1) * 0.2) };
+    return { u: u, cx: W / 2 + clamp(ps.x, -1, 1) * range, by: H * PP.depthY(ps.z) };
   };
   /* one puppet as a die-cut cardboard layer. Returns { cv, x, y } for drawImage. The canvas belongs to the pool and is only good until the next call of the same size. */
   PP.puppetLayer = function (W, H, slot, tsec) {
@@ -107,6 +110,8 @@
   };
 
   PP.fast = true;
+  /* the die-cut for a finished composition: the quick one in the live preview, the full one for exports */
+  PP.finishLayer = function (comp, Lw, Lh, pads, live) { return live ? fastFinish(comp, Lw, Lh, pads) : SK.finishLayer(comp, Lw, Lh, STYLE, pads); };
   /* the die-cut with fewer outline samples than SK.finishLayer, for the live preview only. Exports use SK.finishLayer. */
   function fastFinish(comp, W, H, p) {
     var out = SK.workCanvas('ppout' + W + 'x' + H, W, H), c = out.getContext('2d'), mask = SK.workCanvas('ppmask' + W + 'x' + H, W, H), m = mask.getContext('2d'), k, a, n = 12;
@@ -121,30 +126,7 @@
   /* backdrops: Classroom, City, a second city, Green screen, Transparent. Drawn once per size and kept. */
   PP.BACKDROPS = [{ id: 'classroom', name: 'Classroom' }, { id: 'skyline', name: 'City' }, { id: 'lline', name: 'City on the L' }, { id: 'green', name: 'Green screen' }, { id: 'none', name: 'Transparent' }];
   PP.GREEN = '#00B140';
-  var bdCache = {};
-  PP.backdropCanvas = function (id, W, H) {
-    if (id === 'none') return null;
-    var key = id + ':' + W + 'x' + H;
-    if (!bdCache[key]) {
-      var ks = Object.keys(bdCache); if (ks.length > 6) delete bdCache[ks[0]];
-      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-      var c = cv.getContext('2d');
-      if (id === 'green') { c.fillStyle = PP.GREEN; c.fillRect(0, 0, W, H); }
-      else SK.drawBackdrop(c, W, H, id);
-      bdCache[key] = cv;
-    }
-    return bdCache[key];
-  };
-  /* A whole frame. f = { t, slots: [{ kind, color, ps }] }. The canvas is cleared first, so a transparent backdrop stays see-through. */
-  PP.drawFrame = function (ctx, W, H, f, backdrop) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    var bd = PP.backdropCanvas(backdrop, W, H); if (bd) ctx.drawImage(bd, 0, 0);
-    var order = f.slots.filter(function (s) { return s && s.ps; }).sort(function (a, b) { return a.ps.z - b.ps.z; });
-    order.forEach(function (slot) {
-      var L = PP.puppetLayer(W, H, slot, f.t); if (L) ctx.drawImage(L.cv, L.x, L.y);
-    });
-  };
+  /* the frame itself (wall, floor, props and puppets) is drawn by PP.drawFrame in pp-set.js */
 
   /* ---------- live puppets ---------- */
   PP.newSlot = function (kind, color) {

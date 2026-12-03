@@ -19,9 +19,9 @@
     }
   } catch (e) {}
   if (S.aspect !== '16:9') S.aspect = '9:16';
-  if (!PP.BACKDROPS.some(function (b) { return b.id === S.backdrop; })) S.backdrop = 'classroom';
+  if (!PP.isWall(S.backdrop)) S.backdrop = 'classroom';
   S.kinds.forEach(function (k, i) { if (!DP.PUPPETS[k.kind]) S.kinds[i] = DEFAULTS.kinds[i]; });
-  if (['puppets', 'voice', 'pad', 'take'].indexOf(S.panel) < 0) S.panel = 'puppets';
+  if (['puppets', 'set', 'voice', 'pad', 'take'].indexOf(S.panel) < 0) S.panel = 'puppets';
   function persist() { try { localStorage.setItem('dibs-puppet-settings', JSON.stringify(S)); } catch (e) {} }
   PP.loadMap();
 
@@ -35,6 +35,9 @@
   var thumbs = {}, perf = { ms: 0, q: 1, w: 0, h: 0, fps: 0 };
   var recorder = null, recChunks = [], recMime = '', job = null;
   var dirtyHud = '';
+  /* the set on stage: the working set while live, the take's own set while reviewing a take */
+  var wset = PP.newSet(''); wset.wall = S.backdrop;
+  function curSet() { return (mode === 'review' && take && take.set) ? take.set : wset; }
 
   /* ---------- small helpers ---------- */
   var toastTimer = 0;
@@ -258,7 +261,7 @@
     if (mode !== 'rec') return;
     var r = rec, rc = recorder;
     mode = 'review'; $('recbar').hidden = true; kept = false;
-    take = { fps: PP.FPS, n: r.frames, aspect: S.aspect, backdrop: S.backdrop, slots: r.slots, voice: null, _audio: null };
+    take = { fps: PP.FPS, n: r.frames, aspect: S.aspect, backdrop: wset.wall, set: PP.cloneSet(wset), slots: r.slots, voice: null, _audio: null };
     if (take.n < 2) { toast('That was too short. Try again.'); take = null; mode = 'live'; layoutStage(); renderBar(); renderPanel(); return; }
     function finish(blob) {
       if (blob && blob.size > 200) take.voice = { blob: blob, mime: recMime || blob.type, ext: PP.extOfMime(recMime || blob.type), offsetMs: 0 };
@@ -317,8 +320,9 @@
     return { t: performance.now() / 1000, slots: slots.map(function (s) { return s ? { kind: s.kind, color: s.color, ps: s.ps } : null; }) };
   }
   function render() {
-    var f = frameForScreen(), bd = (mode === 'review' && take) ? take.backdrop : S.backdrop;
-    try { PP.drawFrame(pctx, pv.width, pv.height, f, bd); } catch (e) { /* a character still loading */ }
+    var f = frameForScreen(), ed = PP.setui.editing();
+    try { PP.drawFrame(pctx, pv.width, pv.height, f, null, { set: curSet(), placed: ed ? PP.setui.placed : null }); } catch (e) { /* a character still loading */ }
+    if (ed) PP.setui.overlay(pctx, pv.width, pv.height);
   }
   function adaptQuality() {
     var avg = 0, i; for (i = 0; i < tMs.length; i++) avg += tMs[i]; avg /= Math.max(1, tMs.length);
@@ -359,20 +363,21 @@
     if (q('retakeBtn')) q('retakeBtn').onclick = retake;
     if (q('keepBtn')) q('keepBtn').onclick = function () { kept = true; renderBar(); openSave(); };
     var bd = '', i;
-    PP.BACKDROPS.forEach(function (d) { bd += '<button type="button" class="chip" data-bd="' + d.id + '" aria-pressed="' + ((mode === 'review' && take ? take.backdrop : S.backdrop) === d.id) + '">' + d.name + '</button>'; });
+    PP.BACKDROPS.forEach(function (d) { bd += '<button type="button" class="chip" data-bd="' + d.id + '" aria-pressed="' + (curSet().wall === d.id) + '">' + d.name + '</button>'; });
     $('bdChips').innerHTML = bd;
     var cur = mode === 'review' && take ? take.aspect : S.aspect;
     $('shChips').innerHTML = ['9:16', '16:9'].map(function (a) { return '<button type="button" class="chip" data-asp="' + a + '" aria-pressed="' + (cur === a) + '">' + a + '</button>'; }).join('');
-    void i;
+    void i; PP.setui.renderBar();
   }
   function micLabel() { return mic.state === 'asking' ? 'Mic: asking' : (mic.state === 'denied' ? 'Mic: blocked' : (S.mic ? 'Mic: on' : 'Mic: off')); }
   function nextBackdrop() {
-    var cur = (mode === 'review' && take) ? take.backdrop : S.backdrop, i = 0;
+    var cur = curSet().wall, i = -1;
     PP.BACKDROPS.forEach(function (d, k) { if (d.id === cur) i = k; });
-    setBackdrop(PP.BACKDROPS[(i + 1) % PP.BACKDROPS.length].id);
-    toast('Backdrop: ' + PP.BACKDROPS.filter(function (d) { return d.id === ((mode === 'review' && take) ? take.backdrop : S.backdrop); })[0].name);
+    var nx = PP.BACKDROPS[(i + 1) % PP.BACKDROPS.length];
+    setBackdrop(nx.id);
+    toast('Backdrop: ' + nx.name);
   }
-  function setBackdrop(id) { if (mode === 'review' && take) take.backdrop = id; S.backdrop = id; persist(); renderBar(); }
+  function setBackdrop(id) { curSet().wall = id; if (mode === 'review' && take) take.backdrop = id; S.backdrop = id; persist(); setChanged(); renderBar(); renderPanel(); }
   function setAspect(a) { if (mode === 'review' && take) take.aspect = a; S.aspect = a; persist(); renderBar(); layoutStage(); }
   $('bdChips').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && b.getAttribute('data-bd')) setBackdrop(b.getAttribute('data-bd')); });
   $('shChips').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && b.getAttribute('data-asp')) setAspect(b.getAttribute('data-asp')); });
@@ -407,11 +412,11 @@
   function lastWalking(i) { var p = lastPads.pads[i] || (i === 0 ? lastPads.kb : null); return !!(p && p.held && p.held.walk); }
 
   /* ---------- the panel ---------- */
-  var TABS = [['puppets', 'Puppets'], ['voice', 'Voice'], ['pad', 'Controller'], ['take', 'Take']];
+  var TABS = [['puppets', 'Puppets'], ['set', 'Set'], ['voice', 'Voice'], ['pad', 'Controller'], ['take', 'Take']];
   function renderTabs() {
     $('panelTabs').innerHTML = TABS.map(function (t) { return '<button type="button" class="chip" role="tab" data-panel="' + t[0] + '" aria-pressed="' + (S.panel === t[0]) + '" aria-selected="' + (S.panel === t[0]) + '">' + t[1] + '</button>'; }).join('');
   }
-  $('panelTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.panel = b.getAttribute('data-panel'); persist(); renderTabs(); renderPanel(); });
+  $('panelTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.panel = b.getAttribute('data-panel'); persist(); PP.setui.reset(); renderTabs(); renderPanel(); PP.setui.renderBar(); });
 
   function thumbOf(kind, color) {
     var key = kind + ':' + color; if (thumbs[key]) return thumbs[key];
@@ -438,7 +443,9 @@
   function renderPanel() {
     var p = $('panel'), h = '', i;
     renderTabs();
-    if (S.panel === 'puppets') {
+    if (S.panel === 'set') {
+      h = PP.setui.panelHtml();
+    } else if (S.panel === 'puppets') {
       var list = (mode === 'review' && take) ? take.slots : slots.filter(function (s) { return s; });
       list.forEach(function (sl, idx) {
         h += '<div class="plrow"><h3>' + (list.length > 1 || (mode !== 'review' && padCount > 1) ? 'Player ' + (idx + 1) : 'Puppet') + '</h3>' + (idx === 1 && mode !== 'review' ? '<button type="button" class="btn small" id="dropP2">Remove</button>' : '') + '</div>';
@@ -479,6 +486,7 @@
     if (q('openBtn')) q('openBtn').onclick = function () { $('openFile').click(); };
     if (q('dropP2')) q('dropP2').onclick = function () { slots[1] = null; slots[0].ps.x = 0; renderPanel(); };
     void i;
+    if (S.panel === 'set') PP.setui.afterRender();
   }
   $('panel').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
@@ -555,7 +563,7 @@
   $('rmClose').addEventListener('click', function () { listening = null; closeModal('remapModal'); });
 
   /* ---------- saving ---------- */
-  var sheet = { aspect: '9:16', bg: 'scene' }, aacOk = null;
+  var sheet = { aspect: '9:16', bg: 'scene', keep: true }, aacOk = null;
   function openSave() {
     if (!take) return;
     sheet.aspect = take.aspect; if (sheet.bg !== 'green') sheet.bg = 'scene';
@@ -569,6 +577,7 @@
     h += '<div class="exgrp"><h3>Video (MP4)</h3>';
     h += '<div class="grp" role="group" aria-label="Video shape" style="justify-content:flex-start"><button type="button" class="chip" data-sa="9:16" aria-pressed="' + (sheet.aspect === '9:16') + '">Vertical 9:16, 1080 by 1920</button><button type="button" class="chip" data-sa="16:9" aria-pressed="' + (sheet.aspect === '16:9') + '">Wide 16:9, 1920 by 1080</button></div>';
     h += '<div class="grp" role="group" aria-label="Video background" style="justify-content:flex-start;margin-top:8px"><button type="button" class="chip" data-sb="scene" aria-pressed="' + (sheet.bg === 'scene') + '">' + (bd && bd.id !== 'none' ? esc(bd.name) + ' backdrop' : 'Cream paper') + '</button><button type="button" class="chip" data-sb="green" aria-pressed="' + (sheet.bg === 'green') + '">Green screen</button></div>';
+    if (take.set && take.set.props.length) h += '<div class="grp" role="group" aria-label="Props" style="justify-content:flex-start;margin-top:8px"><button type="button" class="chip" data-keep="1" aria-pressed="' + sheet.keep + '">Keep props (' + take.set.props.length + ')</button><span class="help" style="align-self:center">For the green screen and the transparent pictures: the wall and floor go, the props stay.</span></div>';
     h += '<div class="exrow"><button type="button" class="btn primary" id="exMp4"' + (SK.mp4.supported() ? '' : ' disabled') + '>Make MP4</button><span class="help">' + (SK.mp4.supported() ? 'Steady 30 frames a second, ready for TikTok and Instagram. ' + sz.w + ' by ' + sz.h + '.' : 'This browser cannot make MP4 files here. Use the picture set or the video with sound below.') + '</span></div>';
     if (take.voice && aacOk === false) h += '<p class="note">This browser cannot put sound into an MP4 itself. The MP4 will have no sound. Save the voice file too and add it in your editor, or make a video with sound (it plays the take once while it records).</p><div class="exrow"><button type="button" class="btn" id="exReal">Make video with sound (plays once)</button></div>';
     h += '</div>';
@@ -579,6 +588,7 @@
   $('svBody').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
     if (b.getAttribute('data-sa')) { sheet.aspect = b.getAttribute('data-sa'); renderSave(); return; }
+    if (b.getAttribute('data-keep')) { sheet.keep = !sheet.keep; renderSave(); return; }
     if (b.getAttribute('data-sb')) { sheet.bg = b.getAttribute('data-sb'); renderSave(); return; }
     var id = b.id;
     if (id === 'exMp4') doMp4(false); else if (id === 'exReal') doMp4(true); else if (id === 'exPng') doPng(); else if (id === 'exWav') doWav(); else if (id === 'exTake') doTake();
@@ -597,11 +607,11 @@
   function stamp() { return 'dibs-puppet'; }
   function doMp4(realtime) {
     if (job) return;
-    var asp = sheet.aspect, sz = PP.sizeFor(asp), bg = sheet.bg === 'green' ? 'green' : (take.backdrop === 'none' ? 'cream' : take.backdrop);
+    var asp = sheet.aspect, sz = PP.sizeFor(asp), green = sheet.bg === 'green';
     job = { cancelled: false };
     showProgress(realtime ? 'Recording with sound' : 'Making your video', sz.w + ' by ' + sz.h + ', ' + take.n + ' frames' + (realtime ? '. It plays once while it records, so keep this page open.' : ', 30 a second. Keep this page open.'));
     audioFor().then(function (audio) {
-      var o = { aspect: asp, backdrop: bg, audio: audio, onProgress: function (p) { setProgress(p); }, isCancelled: function () { return job && job.cancelled; } };
+      var o = { aspect: asp, bg: green ? 'green' : null, solid: !green && take.set.wall === 'none', props: green ? sheet.keep : true, audio: audio, onProgress: function (p) { setProgress(p); }, isCancelled: function () { return job && job.cancelled; } };
       return (realtime ? PP.exportRealtime(take, o) : PP.exportMp4(take, o)).then(function (r) { return { r: r, audio: audio }; });
     }).then(function (x) {
       var r = x.r; endJob();
@@ -624,7 +634,7 @@
     job = { cancelled: false };
     showProgress('Making the pictures', sz.w + ' by ' + sz.h + ', ' + take.n + ' pictures with a see-through background.');
     audioFor().then(function (audio) {
-      return PP.exportPngZip(take, { aspect: sheet.aspect, audio: audio, onProgress: function (p) { setProgress(p); }, isCancelled: function () { return job && job.cancelled; } });
+      return PP.exportPngZip(take, { aspect: sheet.aspect, props: sheet.keep, audio: audio, onProgress: function (p) { setProgress(p); }, isCancelled: function () { return job && job.cancelled; } });
     }).then(function (r) {
       endJob();
       showResult({ blob: r.blob, type: 'application/zip', name: stamp() + '-frames-' + sheet.aspect.replace(':', 'x'), ext: 'zip', kind: 'file', info: r.frames + ' pictures, ' + r.w + ' by ' + r.h + ', 30 fps, ' + bytesText(r.blob.size) + ', ZIP', help: 'Unzip it, then import the frames folder as an image sequence at 30 fps. The README.txt inside says how for Final Cut, Premiere and DaVinci Resolve.' });
@@ -673,7 +683,7 @@
     PP.readTake(f).then(function (t) {
       return PP.loadLooks(PP.takeKinds(t)).then(function () {
         if (mode === 'rec' || mode === 'count') return say('Stop recording first.', true);
-        stopPlayback(); take = t; take._audio = null; kept = true; mode = 'review'; S.aspect = t.aspect; persist();
+        stopPlayback(); take = t; take._audio = null; kept = true; mode = 'review'; S.aspect = t.aspect; persist(); PP.setui.reset(); PP.ready(t.set);
         say('Take opened. Pick another backdrop, shape or character, then Save.');
         layoutStage(); startPlayback(0); renderBar(); renderPanel();
       });
@@ -686,6 +696,18 @@
   });
   document.addEventListener('visibilitychange', function () { if (document.hidden && pb.audio) { try { pb.audio.pause(); } catch (e) {} } });
 
+  /* the Set tab: hooks, and the working set kept in this browser between visits */
+  var saveT = 0;
+  function setChanged() {
+    clearTimeout(saveT);
+    saveT = setTimeout(function () { if (curSet() === wset) PP.sets.put(wset, PP.sets.WORK).then(null, function (e) { toast(e.message, 5000); }); }, 700);
+  }
+  PP.setui.init({ pv: pv, getSet: curSet, panel: function () { return S.panel; }, mode: function () { return mode; }, toast: toast, say: say, renderPanel: renderPanel, changed: function () { setChanged(); } });
+  PP.onPropLoaded = function () { };
+  PP.sets.get(PP.sets.WORK).then(function (w) {
+    if (mode !== 'live') return;
+    wset.wall = w.wall; wset.wallPic = w.wallPic; wset.floor = w.floor; wset.floorY = w.floorY; wset.pics = w.pics; wset.props = w.props; wset._bg = null; PP.invalidateBg(); S.backdrop = w.wall; renderBar(); renderPanel();
+  }, function () {});
   layoutStage(); renderBar(); renderPanel(); updateTouch();
   PP.loadLooks(S.kinds.map(function (k) { return k; }).slice(0, 1)).then(function () {
     requestAnimationFrame(loop);
@@ -694,7 +716,7 @@
   }, function (e) { say('Could not draw the puppets: ' + (e && e.message || e), true); });
 
   /* a few handles for tests */
-  window.PPUI = { get result() { return cur; }, get mode() { return mode; }, get slots() { return slots; }, get take() { return take; }, S: S, perf: perf, startRecordFlow: startRecordFlow, stopRecording: stopRecording, toggleRecord: toggleRecord, retake: retake, openSave: openSave, setSheet: function (a, b) { if (a) sheet.aspect = a; if (b) sheet.bg = b; }, mic: mic, setKind: setKind, joinPlayer2: joinPlayer2, doMp4: doMp4, doPng: doPng, doWav: doWav, doTake: doTake, getPos: function () { return pb.pos; } };
+  window.PPUI = { get set() { return curSet(); }, get wset() { return wset; }, get result() { return cur; }, get mode() { return mode; }, get slots() { return slots; }, get take() { return take; }, S: S, perf: perf, startRecordFlow: startRecordFlow, stopRecording: stopRecording, toggleRecord: toggleRecord, retake: retake, openSave: openSave, setSheet: function (a, b) { if (a) sheet.aspect = a; if (b) sheet.bg = b; }, mic: mic, setKind: setKind, joinPlayer2: joinPlayer2, doMp4: doMp4, doPng: doPng, doWav: doWav, doTake: doTake, getPos: function () { return pb.pos; } };
 
   if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) window.addEventListener('load', function () {
     var hadSw = !!navigator.serviceWorker.controller, reloaded = false;

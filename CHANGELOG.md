@@ -2,6 +2,15 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-03: DIBS Puppet Studio Set maker
+
+- New Set tab in Puppet Studio: pick a wall (Classroom, City, City on the L, Classroom wall, Brick wall, Sky, paper colors, Green screen, Transparent or your own picture) and a floor (wood, tile, sidewalk, grass), then drop in flat cut-paper props with the same white die-cut, cardboard edge and hard shadow as the puppets: chalkboard, calendar, clock, window, bookshelf, desk, chair, plant, VOICE tablet, L train car, The L, L platform sign, lamp post, bench, tree, fire hydrant, hot dog stand, mailbox and bus stop sign. Your own pictures work as a wall or as cutout props.
+- Three depth layers (back, middle, front). Puppets walk behind and in front of middle props: walking up the stick (hold X) moves the puppet up the floor and makes it smaller, and a puppet and a prop are sorted by where their feet are. The floor range for puppets is a little wider than before (about 0.80 to 0.89 of the stage height).
+- Edit on the stage with a mouse or a finger: tap to select, drag to move (snaps to the floor), yellow corner to resize, buttons for Undo, Flip, Duplicate, Delete and Back, Middle, Front.
+- Sets are kept by name in this browser (IndexedDB when pictures make one too big), with load, rename, delete, `.dibsset` export and import, and two starters, Classroom and Chicago street.
+- A take file stores its set and reopens with it; older take files still open. All exports draw the set exactly; the green screen MP4 and the transparent PNG zip have a Keep props option (on) that replaces only the wall and floor.
+- New files `js/pp-props.js`, `js/pp-set.js`, `js/pp-setui.js`, added to the service worker. Cache bumped to v19.
+
 ## 2026-12-03: DIBS Puppet Studio
 
 - New offline page `photo-mode/puppet.html`, linked as Puppets from Photo mode, Movie maker and Stickers. Dibs and friends (all 8 characters) are live cardboard puppets played with an Xbox controller through the Gamepad API: sticks for head turn and tilt and for the pupils, triggers for the mouth and the eyelids, Y to switch the sticks to the arms, hold X to walk across the stage with a walk cycle, A to hop, B and the D-pad for emotes, LB and RB to change character, Menu to record, View for the next backdrop. Buttons can be remapped (saved in this browser), the keyboard works as a fallback, a second controller joins as Player 2, and a phone gets on-screen buttons.
