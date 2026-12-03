@@ -182,6 +182,26 @@
     guard('status', updateLive);
   }
   /* Chrome and Safari announce a controller once a button is pressed; make sure the loop is running and the panels say so */
+  var padEvents = [];
+  function padEvent(t, e) { var g = e && e.gamepad; padEvents.push(new Date().toLocaleTimeString() + ' ' + t + (g ? ' #' + g.index + ' ' + shortId(g.id) : '')); if (padEvents.length > 6) padEvents.shift(); }
+  window.addEventListener('gamepadconnected', function (e) { padEvent('connected', e); });
+  window.addEventListener('gamepaddisconnected', function (e) { padEvent('disconnected', e); });
+  function padRawText() {
+    var gps = [], out = [], i, j;
+    try { gps = navigator.getGamepads ? (navigator.getGamepads() || []) : null; } catch (e) { return 'getGamepads failed: ' + e.message; }
+    if (gps === null) return 'This browser has no Gamepad support.';
+    out.push('Slots reported: ' + gps.length + (document.hasFocus() ? ', page has focus' : ', page does NOT have focus (click the page)') + (document.hidden ? ', page hidden' : ''));
+    for (i = 0; i < gps.length; i++) {
+      var g = gps[i]; if (!g) { out.push('#' + i + ': empty'); continue; }
+      var ax = [], bt = [];
+      for (j = 0; j < (g.axes || []).length; j++) ax.push((g.axes[j] || 0).toFixed(2));
+      for (j = 0; j < (g.buttons || []).length; j++) { var b = g.buttons[j]; if (b && (b.pressed || b.value > 0.05)) bt.push(j + '=' + (b.value || 1).toFixed(2)); }
+      out.push('#' + i + ': ' + g.id + '\n  connected ' + g.connected + ', mapping "' + (g.mapping || '') + '", ' + (g.axes || []).length + ' axes, ' + (g.buttons || []).length + ' buttons, timestamp ' + Math.round(g.timestamp || 0) + '\n  axes ' + ax.join(' ') + '\n  pressed ' + (bt.join(' ') || 'none'));
+    }
+    out.push('Page uses ' + lastPads.pads.length + ' controller(s). Events: ' + (padEvents.join('; ') || 'none'));
+    if (loopErr) out.push('Problem seen: ' + loopErr);
+    return out.join('\n');
+  }
   window.addEventListener('gamepadconnected', function (e) { startLoop(); if (e && e.gamepad && !padNames[e.gamepad.index]) toast('Controller found: ' + shortId(e.gamepad.id)); });
   window.addEventListener('gamepaddisconnected', function () { guard('pads', function () { renderPanel(); renderBar(); }); });
   function trackPads(inputs) {
@@ -415,7 +435,7 @@
     if (html !== dirtyHud) { dirtyHud = html; $('hud').innerHTML = html; }
     var pnl = S.panel;
     if (pnl === 'voice') { var m = $('lvl'); if (m) m.style.width = Math.round(clamp(mic.level * S.gain / 0.15, 0, 1) * 100) + '%'; }
-    if (pnl === 'pad') updateDiagram();
+    if (pnl === 'pad') { updateDiagram(); var rw = $('padRaw'); if (rw && frameNo % 6 === 0) { var rt = padRawText(); if (rw.textContent !== rt) rw.textContent = rt; } }
   }
   function lastWalking(i) { var p = lastPads.pads[i] || (i === 0 ? lastPads.kb : null); return !!(p && p.held && p.held.walk); }
 
@@ -474,6 +494,7 @@
       h += '<table class="keys"><tbody><tr><th>A</th><td>Hop</td></tr><tr><th>B</th><td>Emote (love, mad, laugh, confused)</td></tr><tr><th>X (hold)</th><td>Walk: left stick moves, up and down go back and forward</td></tr><tr><th>Y</th><td>Switch the sticks between face and arms</td></tr><tr><th>D-pad</th><td>Love, laugh, sad, confused</td></tr><tr><th>LB, RB</th><td>Other character</td></tr><tr><th>Menu</th><td>Record or stop</td></tr><tr><th>View</th><td>Next backdrop</td></tr></tbody></table>';
       h += '<div class="row"><button type="button" class="btn" id="remapOpen">Change buttons</button><button type="button" class="btn" id="helpOpen">Keyboard keys</button></div>';
       h += '<p class="perf" id="perf"></p>';
+      h += '<h3>Controller check</h3><p class="help">What this browser reports, live. If the controller misbehaves, take a screenshot of this box.</p><pre class="perf" id="padRaw" style="white-space:pre-wrap;font-size:12px;margin:0"></pre>';
     } else {
       if (take) {
         var dur = take.n / PP.FPS;
