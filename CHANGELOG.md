@@ -2,6 +2,13 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-08: Dibs's Chicago joins the site
+
+- Dibs's Chicago, the 3D city of therapy ideas for clinicians and staff, now lives at `chicago/` (one offline page, `app.js`, icons and a web app manifest). Same content security policy as the rest of the site: no inline scripts, no outside requests. Techniques marked Restricted Clinician stay hidden until the reader turns them on.
+- New section on the For clinicians page with a link to it, a What's new line on About, and `/voice/chicago/` in the sitemap.
+- The old address (rwawrzonkowski-dotcom.github.io/dibs-chicago) now shows a short moved note and sends readers here.
+- NOTICE.md lists three.js (MIT, `chicago/LICENSE-three.txt`) and the Mulberry Symbols and OpenMoji symbols drawn in the city.
+
 ## 2026-12-03: Puppet Studio controller detection
 
 - Rich reported the Xbox controller was not recognized after the Set maker went live. Not reproduced with a simulated controller; made detection sturdier: the main loop now starts at once (not after the first character loads), each part of a frame runs on its own so an error elsewhere can't stop the controller being read, the page listens for `gamepadconnected`, and the Controller tab says what it sees (no Gamepad support, or the last problem). Cache v20.
