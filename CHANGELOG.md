@@ -15,6 +15,12 @@ Newest first. Add a line here every time the site changes.
 - Backup dancers that imitate: up to two (default Chance and Ivy) copy the leader in sync or one beat later and show in the preview and every export.
 - A dance take keeps the BPM, the beat offset, the move events and the song, so it draws again exactly. The Save sheet has "TikTok ready (silent, add the sound in TikTok)" as the default and "With my song" (song and voice mixed into the MP4 where the browser can write AAC, otherwise a silent MP4 and the song-timed .wav).
 - Cache bumped to v21, new files added to the service worker.
+## 2026-12-08: Dibs's Chicago joins the site
+
+- Dibs's Chicago, the 3D city of therapy ideas for clinicians and staff, now lives at `chicago/` (one offline page, `app.js`, icons and a web app manifest). Same content security policy as the rest of the site: no inline scripts, no outside requests. Techniques marked Restricted Clinician stay hidden until the reader turns them on.
+- New section on the For clinicians page with a link to it, a What's new line on About, and `/voice/chicago/` in the sitemap.
+- The old address (rwawrzonkowski-dotcom.github.io/dibs-chicago) now shows a short moved note and sends readers here.
+- NOTICE.md lists three.js (MIT, `chicago/LICENSE-three.txt`) and the Mulberry Symbols and OpenMoji symbols drawn in the city.
 
 ## 2026-12-03: Puppet Studio controller detection
 
