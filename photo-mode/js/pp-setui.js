@@ -165,10 +165,14 @@
     h += '</div>';
     h += '<div class="exgrp"><h3>Wall</h3><div class="row wallgrid">';
     PP.WALLS.forEach(function (w) {
-      if (w.id === 'pic') h += chip('wall:pic', w.name, s.wall === 'pic', s.wallPic || PP.thumbOf('wall', 'paper-cream', 44, 44));
+      if (w.hide) return;
+      if (w.id === 'chi-river') h += chip('wall:chi-river', w.name, s.wall === 'chi-river' || s.wall === 'chi-river-green', PP.thumbOf('wall', s.wall === 'chi-river-green' ? 'chi-river-green' : 'chi-river', 44, 44));
+      else if (w.id === 'pic') h += chip('wall:pic', w.name, s.wall === 'pic', s.wallPic || PP.thumbOf('wall', 'paper-cream', 44, 44));
       else h += chip('wall:' + w.id, w.name, s.wall === w.id, w.id === 'none' ? null : PP.thumbOf('wall', w.id, 44, 44), w.id === 'none' ? '' : '');
     });
-    h += '</div><div class="row"><button type="button" class="btn small" data-a="picwall">Use my own picture as the wall</button></div></div>';
+    h += '</div>';
+    if (s.wall === 'chi-river' || s.wall === 'chi-river-green') h += '<div class="sw"><button type="button" class="chip" data-a="greenriver" aria-pressed="' + (s.wall === 'chi-river-green') + '">Green river</button><span class="help">The river is dyed green for the day in March.</span></div>';
+    h += '<div class="row"><button type="button" class="btn small" data-a="picwall">Use my own picture as the wall</button></div></div>';
     h += '<div class="exgrp"><h3>Floor</h3><div class="row wallgrid">';
     PP.FLOORS.forEach(function (f) { h += chip('floor:' + f.id, f.name, s.floor === f.id, f.id === 'none' ? null : PP.thumbOf('floor', f.id, 44, 44)); });
     h += '</div><label class="lab" for="floorY">Where the floor starts</label><input type="range" id="floorY" min="0.6" max="0.78" step="0.01" value="' + (s.floorY || 0.74) + '"' + (s.floor === 'none' ? ' disabled' : '') + '><p class="help">The puppets stand on the floor and walk up it (hold X, left stick up) to go behind things.</p></div>';
@@ -197,6 +201,7 @@
     var a = b.getAttribute('data-a'), s = set(), p = a.split(':'), k = p[0], rest = a.slice(k.length + 1);
     if (k === 'grp') { grp = rest; keepName(); return H.renderPanel(); }
     if (k === 'add') return addProp(rest);
+    if (k === 'greenriver') { keepName(); snap(); s.wall = s.wall === 'chi-river-green' ? 'chi-river' : 'chi-river-green'; PP.invalidateBg(); changed(); return refresh(); }
     if (k === 'wall') { if (rest === 'pic' && !s.wallPic) return $('picWall').click(); keepName(); snap(); s.wall = rest; PP.invalidateBg(); changed(); return refresh(); }
     if (k === 'floor') { keepName(); snap(); s.floor = rest; PP.invalidateBg(); changed(); return refresh(); }
     if (k === 'picwall') return $('picWall').click();

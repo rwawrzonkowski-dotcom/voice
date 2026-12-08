@@ -28,15 +28,18 @@
   <div class="layout">
     <section class="left" aria-label="Stage">
       <div class="stagewrap">
+        <div id="tele" class="tele" hidden aria-live="polite"></div>
         <div id="stage" class="stage checker">
           <canvas id="pv" aria-label="Live puppet stage"></canvas>
           <div id="hud" class="hud" aria-hidden="true"></div>
           <div id="recbar" class="recbar" hidden><i class="recdot" aria-hidden="true"></i><span id="recTime">0:00</span></div>
+          <div id="beat" class="beat" hidden aria-hidden="true">1</div>
           <div id="count" class="count" hidden aria-live="assertive"></div>
           <p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
         </div>
         <div class="stagebar2" id="setbar" hidden></div>
         <div class="stagebar" id="bar"></div>
+        <div id="dhint" class="dhint" hidden></div>
         <div id="touch" class="touchbar" hidden aria-label="On-screen controls">
           <button type="button" class="btn" data-hold="mouth">Mouth (hold)</button>
           <button type="button" class="btn" data-hold="blink">Blink (hold)</button>
@@ -51,7 +54,7 @@
       </div>
     </section>
     <section class="right">
-      <div id="panelTabs" class="ptabs" role="tablist" aria-label="Settings" data-n="5"></div>
+      <div id="panelTabs" class="ptabs" role="tablist" aria-label="Settings" data-n="7"></div>
       <div id="panel" class="panel" role="tabpanel"></div>
     </section>
   </div>
@@ -108,10 +111,16 @@
   </div>
 </div>
 
+<input type="file" id="songFile" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
 <input type="file" id="picWall" accept="image/*" hidden>
 <input type="file" id="picProp" accept="image/*" hidden>
 <input type="file" id="setImport" accept=".dibsset,.json,application/zip" hidden>
+<input type="file" id="showImport" accept=".dibsshow,application/zip" hidden>
 <input type="file" id="openFile" accept=".dibstake,application/zip" hidden>
+<div id="printView" class="printview" hidden>
+  <div class="pvbar"><button type="button" class="btn primary" id="pvPrint">Print</button><button type="button" class="btn" id="pvClose">Close</button></div>
+  <div id="pvBody"></div>
+</div>
 <noscript><p style="padding:24px">DIBS Puppet Studio needs JavaScript.</p></noscript>
 <script src="vendor/three.min.js"></script>
 <script src="js/assets.js"></script>
@@ -122,6 +131,7 @@
 <script src="js/sk-render.js"></script>
 <script src="js/pp-mouth.js"></script>
 <script src="js/sk-backdrops.js"></script>
+<script src="js/pp-chicago.js"></script>
 <script src="js/sk-anim.js"></script>
 <script src="js/sk-zip.js"></script>
 <script src="js/sk-mp4.js"></script>
@@ -130,6 +140,10 @@
 <script src="js/pp-set.js"></script>
 <script src="js/pp-setui.js"></script>
 <script src="js/pp-export.js"></script>
+<script src="js/pp-show.js"></script>
+<script src="js/pp-showui.js"></script>
+<script src="js/pp-dance.js"></script>
+<script src="js/pp-danceui.js"></script>
 <script src="js/pp-ui.js"></script>
 </body>
 </html>

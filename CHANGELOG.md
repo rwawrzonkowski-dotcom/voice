@@ -2,6 +2,19 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-08: Puppet Studio shows and storyboard, Stickers Segments
+
+- Puppet Studio has a Show tab (`js/pp-show.js`, `js/pp-showui.js`). A show is scenes and shots; each shot has its own set, one or two puppets, a Wide, Medium or Close framing, a script line and a note. Add, move up or down (or drag), duplicate and delete shots; select one to load it on the stage. The script shows large above the stage while you record that shot and is never in the video. Keep several takes per shot and star the best. Storyboard sheet as a PNG, a print view and a printable HTML page. Export show makes a zip with `01-01-name.mp4` clips of the starred takes (30 fps, 1080 by 1920 or 1920 by 1080 of the framing), the storyboard picture and `shot-list.txt` (how to import in order into iMovie and CapCut). Show window is a clean full screen stage for Zoom or Meet, left with Esc or by holding View. Shows are kept by name in this browser and as `.dibsshow` files.
+- DIBS Stickers has a fifth mode, Segments (`js/sk-seg.js`, `js/sk-segui.js`): an intro card, 3 to 6 segments and a goodbye, about 30 to 60 seconds, 9 by 16 or square, on the same paper VOICE screens as Check-in. Types: Question and choices, Word of the day, Feelings check, This or that, Count it, Calendar and Steps. Three starter templates (Feelings, Word of the day, How-to steps). A GIF, video or picture of each segment, and the whole video as one MP4 at 30 frames a second. Check-in is unchanged.
+- Cache bumped to v22, new files added to the service worker.
+
+## 2026-12-08: Puppet Studio Chicago walls and dance mode
+
+- Six new Chicago walls in flat cut paper (`js/pp-chicago.js`): Bean park, Lakefront beach, Pier and Ferris wheel, River and bridges with a Green river toggle, Fountain park and Two-flat street. They are in the Set tab (group Chicago), in the backdrop chips and in the View button cycle. No logos, names or signs.
+- New Dance tab (`js/pp-dance.js`, `js/pp-danceui.js`): type a BPM, tap it, or load a song and find the tempo offline (60 to 180 BPM, with Half, Double and a nudge for the first beat). A beat light flashes on the stage, an optional click plays in your headphones while recording and is never saved, and the puppet bobs on every beat. In dance mode the face buttons and D-pad play Step, Spin, Arms up, Hop, Wiggle, Point, Clap and Slide on the next beat for 1, 2 or 4 beats while the sticks and triggers still run face and mouth. The countdown is on the beat.
+- Backup dancers that imitate: up to two (default Chance and Ivy) copy the leader in sync or one beat later and show in the preview and every export.
+- A dance take keeps the BPM, the beat offset, the move events and the song, so it draws again exactly. The Save sheet has "TikTok ready (silent, add the sound in TikTok)" as the default and "With my song" (song and voice mixed into the MP4 where the browser can write AAC, otherwise a silent MP4 and the song-timed .wav).
+- Cache bumped to v21, new files added to the service worker.
 ## 2026-12-08: Dibs's Chicago joins the site
 
 - Dibs's Chicago, the 3D city of therapy ideas for clinicians and staff, now lives at `chicago/` (one offline page, `app.js`, icons and a web app manifest). Same content security policy as the rest of the site: no inline scripts, no outside requests. Techniques marked Restricted Clinician stay hidden until the reader turns them on.

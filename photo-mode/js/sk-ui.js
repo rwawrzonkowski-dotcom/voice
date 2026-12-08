@@ -17,24 +17,26 @@
     caption: '', captionStyle: 'label', bubbleOn: false, bubbleText: 'Hello!',
     phrase: 'I want more juice', board: 'small', say: true, picked: [], custom: [], wordFind: '', wordFilter: 'all',
     outline: 'thick', edge: 'cardboard', shadow: true,
-    bg: { sticker: 'none', reaction: 'none', phrase: 'cream', checkin: 'classroom' }, ci: null, ciShape: 'tall',
+    bg: { sticker: 'none', reaction: 'none', phrase: 'cream', checkin: 'classroom', segments: 'classroom' }, ci: null, ciShape: 'tall', seg: null, segShape: 'tall', segView: 'seg',
     shape: 'square', gifSize: 480, pngSize: 512, guide: false
   };
   var S = JSON.parse(JSON.stringify(DEFAULTS));
   try {
     var saved = JSON.parse(localStorage.getItem('dibs-stickers-settings') || 'null');
-    if (saved && typeof saved === 'object') { for (var k0 in saved) if (k0 in DEFAULTS && k0 !== 'bg' && k0 !== 'ci') S[k0] = saved[k0]; if (saved.bg) for (var b0 in saved.bg) S.bg[b0] = saved.bg[b0]; }
+    if (saved && typeof saved === 'object') { for (var k0 in saved) if (k0 in DEFAULTS && k0 !== 'bg' && k0 !== 'ci' && k0 !== 'seg') S[k0] = saved[k0]; if (saved.bg) for (var b0 in saved.bg) S.bg[b0] = saved.bg[b0]; }
   } catch (e) {}
   if (!DP.PUPPETS[S.kind]) S.kind = 'dibs';
   S.ci = SK.ciDefaults(new Date());
   if (S.mode === 'checkin' && !SK.ciModel) S.mode = 'sticker';
-  function persist() { try { var c = {}, k; for (k in S) if (k !== 'ci') c[k] = S[k]; localStorage.setItem('dibs-stickers-settings', JSON.stringify(c)); } catch (e) {} }
+  if (S.mode === 'segments' && !SK.segPlan) S.mode = 'sticker';
+  function persist() { try { var c = {}, k; for (k in S) if (k !== 'ci' && k !== 'seg') c[k] = S[k]; localStorage.setItem('dibs-stickers-settings', JSON.stringify(c)); } catch (e) {} }
 
-  var MODES = [{ id: 'sticker', name: 'Sticker' }, { id: 'reaction', name: 'Reaction GIF', short: 'Reaction' }, { id: 'phrase', name: 'Say it on the app', short: 'Say it' }, { id: 'checkin', name: 'Check-in', short: 'Check-in' }];
+  var MODES = [{ id: 'sticker', name: 'Sticker' }, { id: 'reaction', name: 'Reaction GIF', short: 'Reaction' }, { id: 'phrase', name: 'Say it on the app', short: 'Say it' }, { id: 'checkin', name: 'Check-in', short: 'Check-in' }, { id: 'segments', name: 'Segments', short: 'Segments' }];
   var PANELS = {
     sticker: [['who', 'Who'], ['pose', 'Pose'], ['extras', 'Extras'], ['words', 'Words'], ['look', 'Look'], ['save', 'Save']],
     reaction: [['who', 'Who'], ['move', 'Move'], ['extras', 'Extras'], ['words', 'Words'], ['look', 'Look'], ['save', 'Save']],
     checkin: [['who', 'Who'], ['answer', 'Answer'], ['look', 'Look'], ['save', 'Save']],
+    segments: [['who', 'Who'], ['plan', 'Plan'], ['edit', 'Edit'], ['look', 'Look'], ['save', 'Save']],
     phrase: [['who', 'Who'], ['phrase', 'Phrase'], ['addwords', 'Add words'], ['look', 'Look'], ['save', 'Save']]
   };
 
@@ -43,7 +45,7 @@
   function wantedSel() {
     var h = null;
     if (S.hold) { var p = S.hold.split(':'); h = { t: p[0], id: p.slice(1).join(':') }; }
-    return { kind: S.kind, color: S.color, emote: S.mode === 'phrase' ? '' : S.emote, hat: S.mode === 'phrase' ? '' : S.hat, neck: S.mode === 'phrase' ? '' : S.neck, hold: S.mode === 'phrase' ? null : h, pointer: S.mode === 'phrase' || S.mode === 'checkin' };
+    return { kind: S.kind, color: S.color, emote: S.mode === 'phrase' ? '' : S.emote, hat: S.mode === 'phrase' ? '' : S.hat, neck: S.mode === 'phrase' ? '' : S.neck, hold: S.mode === 'phrase' ? null : h, pointer: S.mode === 'phrase' || S.mode === 'checkin' || S.mode === 'segments' };
   }
   var lookScarf = null;
   function refreshLook() {
@@ -100,8 +102,8 @@
   }
 
   /* ---------- drawing a frame, for the preview and for every export ---------- */
-  function aspect() { return S.mode === 'sticker' ? 1 : (S.mode === 'checkin' ? (S.ciShape === 'tall' ? 9 / 16 : 1) : (S.shape === 'tall' ? 9 / 16 : 1)); }
-  function tallNow() { return S.mode === 'checkin' ? S.ciShape === 'tall' : S.shape === 'tall'; }
+  function aspect() { return S.mode === 'sticker' ? 1 : (S.mode === 'segments' ? (S.segShape === 'tall' ? 9 / 16 : 1) : S.mode === 'checkin' ? (S.ciShape === 'tall' ? 9 / 16 : 1) : (S.shape === 'tall' ? 9 / 16 : 1)); }
+  function tallNow() { return S.mode === 'segments' ? S.segShape === 'tall' : (S.mode === 'checkin' ? S.ciShape === 'tall' : S.shape === 'tall'); }
   function styleFor(ov) {
     ov = ov || {};
     return { outline: S.outline, edge: S.edge, shadow: S.shadow && !ov.noShadow, backdrop: ov.bg || S.bg[S.mode] };
@@ -110,9 +112,10 @@
     if (S.mode === 'reaction') return SK.moveFrames(S.move) / SK.FPS;
     if (S.mode === 'phrase') return SK.phraseDuration(model);
     if (S.mode === 'checkin') return SK.ciDuration(ciModelFor(S.ci.part));
+    if (S.mode === 'segments') return SK.segui.frames(S.segView) / SK.FPS;
     return SK.STILL_FRAMES / SK.FPS;    // the breathing loop of a still, in the preview only
   }
-  function goodTime() { return S.mode === 'phrase' ? Math.max(0, duration() - 0.9) : (S.mode === 'checkin' ? SK.ciGoodTime(ciModelFor(S.ci.part)) : (S.mode === 'sticker' ? 0 : duration() * 0.3)); }
+  function goodTime() { return S.mode === 'segments' ? (S.segView === 'all' ? 0 : SK.segui.goodTime()) : S.mode === 'phrase' ? Math.max(0, duration() - 0.9) : (S.mode === 'checkin' ? SK.ciGoodTime(ciModelFor(S.ci.part)) : (S.mode === 'sticker' ? 0 : duration() * 0.3)); }
   /* the fit for the picture: the smallest box around every picture of the loop (cached on the look), so nothing is cut off */
   function planFor(sceneFn, key) {
     return SK.planFor(look, key + '|' + (S.caption || '') + '|' + S.captionStyle + '|' + (S.bubbleOn ? S.bubbleText : ''), sceneFn, { caption: S.caption || '', captionStyle: S.captionStyle, bubble: S.bubbleOn ? S.bubbleText : '' });
@@ -130,6 +133,8 @@
       var sc2 = SK.frameAt(S.move, t, S.emote, S.eyes, { popT: ov.popT });
       var plan2 = planFor(function () { return SK.moveLoop(S.move, S.emote); }, 'r|' + S.move + '|' + S.emote);
       SK.drawReactionFrame(cv, W, H, look, sc2, st, { plan: plan2 });
+    } else if (m === 'segments') {
+      SK.segui.draw(cv, W, H, Math.floor(t * SK.FPS + 1e-6), st, ov.scope || S.segView);
     } else if (m === 'checkin') {
       drawCheckinFrame(cv, W, H, ciModelFor(S.ci.part), Math.floor(t * SK.FPS + 1e-6), st);
     } else {
@@ -145,7 +150,7 @@
   var playing = !reduced, t0 = 0, pausedT = 0, lastFrame = -1, pvW = 0, pvH = 0;
   function layoutStage() {
     var wrap = stage.parentNode.parentNode, avail = Math.min(wrap.clientWidth || 360, 560), a = aspect();
-    var maxH = window.innerWidth >= 900 ? window.innerHeight * 0.72 : Math.max(220, window.innerHeight * (S.mode === 'checkin' && S.ciShape === 'tall' ? 0.56 : 0.40));
+    var maxH = window.innerWidth >= 900 ? window.innerHeight * 0.72 : Math.max(220, window.innerHeight * ((S.mode === 'checkin' && S.ciShape === 'tall') || (S.mode === 'segments' && S.segShape === 'tall') ? 0.56 : 0.40));
     var w = Math.min(avail - 8, maxH * a), h = w / a;
     stage.style.width = Math.round(w) + 'px'; stage.style.height = Math.round(h) + 'px';
     var dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
@@ -374,6 +379,8 @@
       h += '<h3>Say it in a bubble at the end</h3><div class="row">' + chip('say', 'true', 'On', S.say) + chip('say', 'false', 'Off', !S.say) + '</div>';
     } else if (p === 'answer') {
       h += checkinHtml();
+    } else if (p === 'plan' || p === 'edit') {
+      h += SK.segui.panelHtml(p);
     } else if (p === 'addwords') {
       h += addWordsHtml();
     } else if (p === 'look') {
@@ -385,7 +392,9 @@
       }).join('') + '</div>';
       if (S.bg[S.mode] === 'none') h += '<p class="help">Transparent shows a checkerboard here only. Nothing is drawn behind it when you save.</p>';
     } else if (p === 'save') {
-      if (m === 'checkin') {
+      if (m === 'segments') {
+        h += SK.segui.saveHtml();
+      } else if (m === 'checkin') {
         h += '<h3>Shape</h3>' + chipsFor('ciShape', [['tall', 'Tall, 9 by 16'], ['square', 'Square']], S.ciShape);
         if (S.ciShape === 'square') h += '<h3>GIF size</h3>' + chipsFor('gifSize', [[480, '480 px'], [600, '600 px, GIPHY']], S.gifSize);
         h += '<p class="note">This saves the answer you are looking at: ' + esc(partName(S.ci.part)) + '. Each of the six answers is its own GIF, video or picture.</p>';
@@ -429,7 +438,7 @@
     panel.scrollTop = y;
     $('playBtn').hidden = S.mode === 'sticker';
     $('guideBtn').hidden = true;
-    var help = { sticker: 'Pick who and a pose. Save sticker makes a transparent PNG.', reaction: 'A short looping move. Save it as a GIF or a TikTok video.', phrase: 'Dibs taps each word on a cardboard VOICE board and the sentence builds up.', checkin: 'Morning meeting. Dibs answers on a paper copy of the VOICE app screens.' };
+    var help = { sticker: 'Pick who and a pose. Save sticker makes a transparent PNG.', reaction: 'A short looping move. Save it as a GIF or a TikTok video.', phrase: 'Dibs taps each word on a cardboard VOICE board and the sentence builds up.', checkin: 'Morning meeting. Dibs answers on a paper copy of the VOICE app screens.', segments: 'Three to six segments between an intro and a goodbye, on the same paper VOICE screens.' };
     $('pvHelp').textContent = help[S.mode];
   }
   function paintWordChips() {
@@ -471,6 +480,8 @@
     if (b.hasAttribute('data-set')) { setKey(b.getAttribute('data-set'), b.getAttribute('data-val')); renderPanel(); return; }
     if (act && wordAct(act, b)) return;
     if (act && act.indexOf('ci') === 0 && ciAct(act, b)) return;
+    if (act && act.indexOf('sg') === 0 && SK.segui.act(act, b)) return;
+    if (act === 'sgshape' && SK.segui.act(act, b)) return;
     if (act === 'fine') { S.fineOpen = !S.fineOpen; persist(); renderPanel(); }
     else if (act === 'look') { poseValues().look = parseInt(b.getAttribute('data-val'), 10); S.pose = 'custom'; dirty = true; renderPanel(); }
     else if (act === 'holdopen') { S.holdOpen = !S.holdOpen; persist(); renderPanel(); }
@@ -480,6 +491,8 @@
   }
   function onPanelInput(e) {
     var el = e.target, key = el.getAttribute('data-in'); if (!key) return;
+    if (key.indexOf('sg.') === 0) return SK.segui.input(key, el);
+    if (key.indexOf('sgfile.') === 0) return;
     if (key.indexOf('f.') === 0) { var f = poseValues(); f[key.slice(2)] = parseFloat(el.value); S.pose = 'custom'; dirty = true; persist(); return; }
     if (key === 'holdFind') { S.holdFind = el.value; var pos = el.selectionStart; renderPanel(); var n = $('panel').querySelector('[data-in="holdFind"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) {} } return; }
     if (key === 'wordFind') { S.wordFind = el.value; persist(); var pl = $('pickList'); if (pl) pl.innerHTML = pickListHtml(); return; }
@@ -494,7 +507,8 @@
   $('panel').addEventListener('click', onPanelClick);
   $('panel').addEventListener('input', onPanelInput);
   $('panel').addEventListener('change', function (e) {
-    var el = e.target; if (el.getAttribute('data-in') !== 'wfile' || !el.files || !el.files[0]) return;
+    var el = e.target; if ((el.getAttribute('data-in') || '').indexOf('sg') === 0) return SK.segui.change(el);
+    if (el.getAttribute('data-in') !== 'wfile' || !el.files || !el.files[0]) return;
     readPicture(el.files[0]).then(function (url) { draft.img = url; renderPanel(); }, function (er) { say(er.message, true); });
   });
   $('modes').addEventListener('click', function (e) {
@@ -573,11 +587,11 @@
   function savePng() {
     if (!look) return say('Still drawing. Try again in a moment.', true);
     say('');
-    if (S.mode === 'checkin') {
+    if (S.mode === 'checkin' || S.mode === 'segments') {
       var sw = 720, sh = tallNow() ? Math.round(sw * 16 / 9) : sw, cvc = document.createElement('canvas'); cvc.width = sw; cvc.height = sh;
       renderAt(cvc, sw, sh, goodTime(), { still: true });
       var tc = document.createElement('canvas'); tc.width = 540; tc.height = tallNow() ? 960 : 540; renderAt(tc, tc.width, tc.height, goodTime(), {});
-      return blobOf(cvc).then(function (b) { showResult({ kind: 'png', blob: b, type: 'image/png', ext: 'png', name: outName(), w: sw, h: sh, thumb: thumbOf(tc, 96), transparent: S.bg.checkin === 'none' }); });
+      return blobOf(cvc).then(function (b) { showResult({ kind: 'png', blob: b, type: 'image/png', ext: 'png', name: outName(), w: sw, h: sh, thumb: thumbOf(tc, 96), transparent: S.bg[S.mode] === 'none' }); });
     }
     var size = S.pngSize, cv = paintSticker(size);
     var c618 = size === 618 ? cv : paintSticker(618), c512 = size === 512 ? cv : paintSticker(512);
@@ -591,9 +605,10 @@
   function setProgress(p, text) { $('prBar').value = Math.round(p * 100); if (text) $('prText').textContent = text; }
   $('prCancel').addEventListener('click', function () { if (job) job.cancelled = true; });
 
-  function outName() { return 'dibs-' + (S.mode === 'phrase' ? 'say-it' : (S.mode === 'checkin' ? 'check-in-' + S.ci.part + (S.ci.part === 'weather' ? '-' + S.ci.weather.replace(/ /g, '-') : '') : S.move)); }
+  function outName() { return 'dibs-' + (S.mode === 'phrase' ? 'say-it' : (S.mode === 'segments' ? 'segment-' + (S.seg.cur + 1) + '-' + S.seg.items[S.seg.cur].type : S.mode === 'checkin' ? 'check-in-' + S.ci.part + (S.ci.part === 'weather' ? '-' + S.ci.weather.replace(/ /g, '-') : '') : S.move)); }
   function gifSize() { return tallNow() ? { w: 480, h: 854 } : { w: S.gifSize, h: S.gifSize }; }
   function makeGif() {
+    if (S.mode === 'segments' && S.segView !== 'seg') { S.segView = 'seg'; restartClock(); }
     if (!look || (S.mode === 'phrase' && (!model || !modelReady || !model.seq.length))) return say(S.mode === 'phrase' ? 'Type a phrase first.' : 'Still drawing. Try again in a moment.', true);
     say('');
     var sz = gifSize(), W = sz.w, H = sz.h, total = Math.round(duration() * SK.FPS), tr = S.bg[S.mode] === 'none';
@@ -690,6 +705,7 @@
     });
   }
   function makeVideo() {
+    if (S.mode === 'segments') return makeSegVideo(false);
     if (!canMakeVideo()) return say('This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true);
     if (!look || (S.mode === 'phrase' && (!model || !modelReady || !model.seq.length))) return say(S.mode === 'phrase' ? 'Type a phrase first.' : 'Still drawing. Try again in a moment.', true);
     say('');
@@ -705,8 +721,26 @@
       thumb: function () { var c2 = document.createElement('canvas'); c2.width = 540; c2.height = H === 1920 ? 960 : 540; renderAt(c2, c2.width, c2.height, goodTime(), { bg: bg }); return c2; }
     });
   }
+  /* segments: one segment as a video, or the whole video (intro, segments, goodbye) */
+  function makeSegVideo(whole) {
+    if (!canMakeVideo()) return say('This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true);
+    if (!look) return say('Still drawing. Try again in a moment.', true);
+    say('');
+    var W = 1080, H = tallNow() ? 1920 : 1080, view = whole ? 'all' : 'seg';
+    if (!whole && S.segView !== 'seg') { S.segView = 'seg'; restartClock(); }
+    var total = SK.segui.frames(view), secs = total / SK.FPS, st = styleFor({ bg: S.bg.segments === 'none' ? 'classroom' : S.bg.segments }), last = -1;
+    SK.segReady(S.seg).then(function () {
+      exportVideo({
+        W: W, H: H, secs: secs, name: whole ? 'dibs-segments-video' : outName(), title: whole ? 'Making the whole video' : 'Making your video', extra: { frames: total },
+        reset: function () { last = -1; },
+        prep: function (i, cache) { var gf = Math.min(total - 1, Math.floor(i / 30 * SK.FPS + 1e-6)); if (gf !== last) { SK.segui.draw(cache, W, H, gf, st, view); last = gf; } },
+        thumb: function () { var c2 = document.createElement('canvas'); c2.width = 540; c2.height = H === 1920 ? 960 : 540; SK.segui.draw(c2, 540, c2.height, whole ? Math.floor(total / 3) : Math.round(SK.segui.goodTime() * SK.FPS), st, view); return c2; }
+      });
+    });
+  }
   /* the whole check-in: the six answers one after the other in one 9 by 16 video */
   function makeWhole() {
+    if (S.mode === 'segments') return makeSegVideo(true);
     if (!canMakeVideo()) return say('This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true);
     if (!look) return say('Still drawing. Try again in a moment.', true);
     say('');
@@ -865,6 +899,7 @@
 
   /* ---------- go ---------- */
   window.SKUI = { starter: makeStarter, ciModel: ciModelFor, state: S, set: function (k, v) { setKey(k, v); renderAll(); }, ready: false, renderAt: renderAt, duration: duration, look: function () { return look; }, model: function () { return model; }, modelReady: function () { return modelReady; }, refreshLook: refreshLook, refreshModel: refreshModel };
+  SK.segui.init({ S: S, look: function () { return look; }, dirty: function () { dirty = true; }, restart: restartClock, renderPanel: renderPanel, say: say, persist: persist, layout: layoutStage, readPicture: readPicture });
   renderAll();
   refreshModel();
   (DP.fontReady ? DP.fontReady() : Promise.resolve()).then(refreshLook).then(function () {
