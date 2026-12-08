@@ -65,19 +65,31 @@
   PP.frameOf = function (take, i) {
     var slots = [], k, s;
     for (k = 0; k < take.slots.length; k++) { s = take.slots[k]; slots.push({ kind: s.kind, color: s.color, ps: PP.fromArray(s.data[Math.min(i, s.data.length - 1)]) }); }
+    var dn = take.dance;
+    if (dn && dn.bk && dn.bk.on) {      // the backup dancers are drawn from the saved beat and moves, so a re-render is exact
+      var D = { bpm: dn.bpm, events: dn.events, echo: !!dn.bk.echo }, bp, j;
+      for (j = 0; j < dn.bk.n; j++) { bp = PP.dance.BACKUP_POS[dn.bk.n === 1 ? 1 : j]; slots.push({ kind: dn.bk.kinds[j].kind, color: dn.bk.kinds[j].color, ps: PP.dance.backupState(i / PP.FPS, D, bp.x, bp.z, j) }); }
+    }
     return { t: i / PP.FPS, slots: slots };
   };
-  PP.takeKinds = function (take) { return take.slots.map(function (s) { return { kind: s.kind, color: s.color }; }); };
+  PP.takeKinds = function (take) {
+    var l = take.slots.map(function (s) { return { kind: s.kind, color: s.color }; }), dn = take.dance;
+    if (dn && dn.bk && dn.bk.on) for (var j = 0; j < dn.bk.n; j++) l.push({ kind: dn.bk.kinds[j].kind, color: dn.bk.kinds[j].color });
+    return l;
+  };
   PP.sizeFor = function (aspect) { return aspect === '16:9' ? { w: 1920, h: 1080 } : { w: 1080, h: 1920 }; };
 
   /* ---------- the take file: a zip with take.json and the voice ---------- */
+  function songExt(n) { var m = /\.([a-z0-9]{2,4})$/i.exec(n || ''); return m ? m[1].toLowerCase() : 'bin'; }
   PP.takeFile = function (take) {
     var z = SK.zipBuilder(), meta = {
       format: 'dibs-puppet-take', v: 1, fps: PP.FPS, n: take.n, aspect: take.aspect, backdrop: take.set ? take.set.wall : take.backdrop, fields: PP.FIELDS, emotes: PP.EMOTES,
       slots: take.slots.map(function (s) { return { kind: s.kind, color: s.color, data: s.data }; }),
       voice: take.voice && take.voice.blob ? { file: 'voice.' + take.voice.ext, mime: take.voice.mime, offsetMs: take.voice.offsetMs || 0 } : null, saved: new Date().toISOString()
     };
-    return z.add('take.json', JSON.stringify(meta)).then(function () { return take.voice && take.voice.blob ? z.add('voice.' + take.voice.ext, take.voice.blob) : null; }).then(function () { return take.set ? PP.packSet(z, take.set, 'set/') : null; }).then(function () { return z.finish(); });
+    var dn = take.dance, sg = dn && dn._song;
+    if (dn) meta.dance = { bpm: dn.bpm, offset: dn.offset, events: dn.events, bk: dn.bk, song: dn.song ? { name: dn.song.name, size: dn.song.size, dur: dn.song.dur, offset: dn.song.offset, bpm: dn.song.bpm, file: sg && sg.file && sg.file.size <= 12e6 ? 'song.' + songExt(sg.name) : null } : null };
+    return z.add('take.json', JSON.stringify(meta)).then(function () { return meta.dance && meta.dance.song && meta.dance.song.file ? z.add(meta.dance.song.file, sg.file) : null; }).then(function () { return take.voice && take.voice.blob ? z.add('voice.' + take.voice.ext, take.voice.blob) : null; }).then(function () { return take.set ? PP.packSet(z, take.set, 'set/') : null; }).then(function () { return z.finish(); });
   };
   PP.readTake = function (blob) {
     return SK.readZip(blob).then(function (files) {
@@ -92,6 +104,13 @@
       }
       var take = { fps: PP.FPS, n: meta.n, aspect: meta.aspect === '16:9' ? '16:9' : '9:16', backdrop: meta.backdrop || 'classroom', slots: meta.slots.map(function (s) { return { kind: s.kind, color: s.color || 0, data: s.data }; }), voice: null };
       if (meta.voice && files[meta.voice.file]) take.voice = { blob: new Blob([files[meta.voice.file]], { type: meta.voice.mime || 'audio/webm' }), mime: meta.voice.mime || 'audio/webm', ext: PP.extOfMime(meta.voice.mime), offsetMs: meta.voice.offsetMs || 0 };
+      if (meta.dance && meta.dance.bpm) {
+        var md = meta.dance, bk = md.bk || {}, ok = function (k) { return window.DP && window.DP.PUPPETS[k]; };
+        take.dance = { bpm: PP.dance.clampBpm(md.bpm), offset: +md.offset || 0, events: (md.events || []).filter(function (e) { return e && PP.dance.MOVES.some(function (m) { return m.id === e.m; }); }).map(function (e) { return { b: Math.round(+e.b) || 0, m: e.m, n: [1, 2, 4].indexOf(e.n) >= 0 ? e.n : 2, dir: e.dir === -1 ? -1 : 1 }; }),
+          bk: { on: !!bk.on, n: bk.n === 1 ? 1 : 2, echo: !!bk.echo, kinds: [0, 1].map(function (i) { var k = bk.kinds && bk.kinds[i]; return k && ok(k.kind) ? { kind: k.kind, color: k.color || 0 } : { kind: i ? 'ivy' : 'chance', color: 0 }; }) },
+          song: md.song ? { name: String(md.song.name || '').slice(0, 80), size: md.song.size, dur: md.song.dur, offset: md.song.offset, bpm: md.song.bpm } : null, _songBlob: null };
+        if (md.song && md.song.file && files[md.song.file]) take.dance._songBlob = new Blob([files[md.song.file]]);
+      }
       take.n = Math.min(take.n || 0, take.slots[0].data.length) || take.slots[0].data.length;
       // the set the take was made in; an older take has none, so its backdrop becomes a plain set
       take.set = PP.unpackSet(files, 'set/') || PP.cleanSet({ wall: take.backdrop, floor: 'none', props: [] });

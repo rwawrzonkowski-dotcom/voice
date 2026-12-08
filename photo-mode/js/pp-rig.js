@@ -12,12 +12,13 @@
   /* ---------- the numbers that make a picture ---------- */
   /* x stage position -1..1, z depth 0.8..1.1, face -1 left or 1 right, head tilt deg, look -1..1, px py pupils -1..1, lid 0 open..1 shut, mouth 0..1,
      wa wb wing angles deg (the one on screen left, the one on screen right), hop = phase 0..1 of a hop or -1, ph walk phase in steps, walk 0..1 how much it walks,
-     lean deg, bend deg, em = emote number (0 none), emt = seconds since the emote started */
-  PP.FIELDS = ['x', 'z', 'face', 'head', 'look', 'px', 'py', 'lid', 'mouth', 'wa', 'wb', 'hop', 'ph', 'walk', 'lean', 'bend', 'em', 'emt'];
+     lean deg, bend deg, em = emote number (0 none), emt = seconds since the emote started,
+     lift = extra height of a dance hop 0..1, spin = how far round a dance spin is 0..1 (0 none) */
+  PP.FIELDS = ['x', 'z', 'face', 'head', 'look', 'px', 'py', 'lid', 'mouth', 'wa', 'wb', 'hop', 'ph', 'walk', 'lean', 'bend', 'em', 'emt', 'lift', 'spin'];
   PP.EMOTES = ['heart', 'steam', 'laugh', 'question', 'tears'];       // em = index + 1
   PP.EMOTE_NAMES = { heart: 'Love', steam: 'Mad', laugh: 'Laugh', question: 'Confused', tears: 'Sad' };
   PP.B_CYCLE = ['heart', 'steam', 'laugh', 'question'];
-  PP.newState = function () { return { x: 0, z: 1, face: -1, head: 0, look: 0, px: 0, py: 0, lid: 0, mouth: 0, wa: 0, wb: 0, hop: -1, ph: 0, walk: 0, lean: 0, bend: 0, em: 0, emt: 0 }; };
+  PP.newState = function () { return { x: 0, z: 1, face: -1, head: 0, look: 0, px: 0, py: 0, lid: 0, mouth: 0, wa: 0, wb: 0, hop: -1, ph: 0, walk: 0, lean: 0, bend: 0, em: 0, emt: 0, lift: 0, spin: 0 }; };
   PP.toArray = function (ps) {
     var o = [], i, v;
     for (i = 0; i < PP.FIELDS.length; i++) { v = ps[PP.FIELDS[i]]; o.push(Math.round(v * 1000) / 1000); }
@@ -52,15 +53,17 @@
     s.pose.wingA = ps.wa; s.pose.wingB = ps.wb;
     var hopAmp = 0, hs = 1, hx = 1, hb = 0;
     if (ps.hop >= 0) { var h = A.hopAt(ps.hop); hopAmp = 0.55 * h.h; hs = h.sy; hx = h.sx; hb = h.bend; s.pose.wingA += 26 * h.h; s.pose.wingB += 26 * h.h; }
-    s.pose.hop = hopAmp + 0.11 * walk * bob;                      // a small bounce on every step
+    s.pose.hop = hopAmp + 0.11 * walk * bob + (ps.lift || 0);                      // a small bounce on every step
     s.pose.bend += hb;
     s.sx = hx * (1 + 0.035 * walk * st); s.sy = hs * (1 - 0.03 * walk * bob);   // the body squashes left and right as each foot lands
+    if (ps.spin > 0) s.sx *= (Math.cos(ps.spin * Math.PI * 2) || 0.001);   // a dance spin: the card turns, its back reads fine
     s.rot = 3.6 * walk * st * mir;                                // and sways
     var b = A.breathOf((tsec / 2.7) % 1, 1) * (1 - 0.7 * walk);
     s.dy += 0.9 * b; s.sy *= 1 + 0.011 * b;
     // eyes
     var e = A.eyeNew(); e.blink = false;
     e.open = clamp(1 - ps.lid, 0, 1);
+    if (ps.spin > 0 && Math.abs(s.sx) < 0.55) e.open = 0.05;
     e.pupilDX = clamp(ps.px + 0.3 * ps.look, -1, 1) * mir; e.pupilDY = ps.py;
     var emoteId = ps.em > 0 ? PP.EMOTES[ps.em - 1] : null;
     if (emoteId) {
@@ -124,7 +127,9 @@
   }
 
   /* backdrops: Classroom, City, a second city, Green screen, Transparent. Drawn once per size and kept. */
-  PP.BACKDROPS = [{ id: 'classroom', name: 'Classroom' }, { id: 'skyline', name: 'City' }, { id: 'lline', name: 'City on the L' }, { id: 'green', name: 'Green screen' }, { id: 'none', name: 'Transparent' }];
+  PP.BACKDROPS = [{ id: 'classroom', name: 'Classroom' }, { id: 'skyline', name: 'City' }, { id: 'lline', name: 'City on the L' },
+    { id: 'chi-bean', name: 'Bean park' }, { id: 'chi-beach', name: 'Beach' }, { id: 'chi-pier', name: 'Pier' }, { id: 'chi-river', name: 'River' }, { id: 'chi-fountain', name: 'Fountain' }, { id: 'chi-twoflat', name: 'Two-flat' },
+    { id: 'green', name: 'Green screen' }, { id: 'none', name: 'Transparent' }];
   PP.GREEN = '#00B140';
   /* the frame itself (wall, floor, props and puppets) is drawn by PP.drawFrame in pp-set.js */
 
@@ -191,7 +196,11 @@
     { id: 'prev', name: 'Previous character', def: 4 }, { id: 'next', name: 'Next character', def: 5 },
     { id: 'blink', name: 'Blink (trigger)', def: 6 }, { id: 'mouth', name: 'Mouth (trigger)', def: 7 },
     { id: 'backdrop', name: 'Next backdrop', def: 8 }, { id: 'record', name: 'Record or stop', def: 9 }, { id: 'recenter', name: 'Recenter puppet', def: 10 }, { id: 'reseteyes', name: 'Reset eyes', def: 11 },
-    { id: 'eup', name: 'Love', def: 12 }, { id: 'edown', name: 'Sad', def: 13 }, { id: 'eleft', name: 'Confused', def: 14 }, { id: 'eright', name: 'Laugh', def: 15 }
+    { id: 'eup', name: 'Love', def: 12 }, { id: 'edown', name: 'Sad', def: 13 }, { id: 'eleft', name: 'Confused', def: 14 }, { id: 'eright', name: 'Laugh', def: 15 },
+    /* dance mode: these take over the face buttons and the D-pad, and R3 and L3 */
+    { id: 'dstep', name: 'Dance: Step', def: 0, dance: 1 }, { id: 'dspin', name: 'Dance: Spin', def: 1, dance: 1 }, { id: 'darms', name: 'Dance: Arms up', def: 2, dance: 1 }, { id: 'dhop', name: 'Dance: Hop', def: 3, dance: 1 },
+    { id: 'dwiggle', name: 'Dance: Wiggle', def: 12, dance: 1 }, { id: 'dpoint', name: 'Dance: Point', def: 13, dance: 1 }, { id: 'dclap', name: 'Dance: Clap', def: 14, dance: 1 }, { id: 'dslide', name: 'Dance: Slide', def: 15, dance: 1 },
+    { id: 'dtap', name: 'Dance: Tap tempo', def: 11, dance: 1 }, { id: 'dlen', name: 'Dance: Move length (1, 2, 4 beats)', def: 10, dance: 1 }
   ];
   PP.map = {};
   PP.ACTIONS.forEach(function (a) { PP.map[a.id] = a.def; });
@@ -205,10 +214,11 @@
   PP.KEYS = [
     ['W A S D', 'Left stick: head turn and tilt, or the left arm'], ['Arrow keys', 'Right stick: eyes, or the right arm'], ['Space (hold)', 'Mouth'], ['Z (hold)', 'Blink'],
     ['X (hold)', 'Walk: A and D walk, W and S go back and forward'], ['F', 'Switch between face and arms'], ['H', 'Hop'], ['E', 'Emote (cycles love, mad, laugh, confused)'],
-    ['1 2 3 4', 'Love, laugh, sad, confused'], ['[ and ]', 'Previous and next character'], ['R', 'Record or stop'], ['N', 'Next backdrop'], ['C', 'Recenter the puppet'], ['V', 'Reset the eyes']
+    ['1 2 3 4', 'Love, laugh, sad, confused'], ['1 to 8 in dance mode', 'Step, spin, arms up, hop, wiggle, point, clap, slide'], ['T and G in dance mode', 'Tap tempo, and the move length (1, 2 or 4 beats)'], ['[ and ]', 'Previous and next character'], ['R', 'Record or stop'], ['N', 'Next backdrop'], ['C', 'Recenter the puppet'], ['V', 'Reset the eyes']
   ];
   var kd = {}, kEdge = {};
   var KMAP = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'u', ArrowDown: 'dn', ArrowLeft: 'l', ArrowRight: 'r', Space: 'mouth', KeyZ: 'blink', KeyX: 'walk' };
+  var KDANCE = { Digit1: 'dstep', Digit2: 'dspin', Digit3: 'darms', Digit4: 'dhop', Digit5: 'dwiggle', Digit6: 'dpoint', Digit7: 'dclap', Digit8: 'dslide', KeyT: 'dtap', KeyG: 'dlen' };
   var KPRESS = { KeyF: 'toggle', KeyH: 'hop', KeyE: 'emote', Digit1: 'eup', Digit2: 'eright', Digit3: 'edown', Digit4: 'eleft', BracketLeft: 'prev', BracketRight: 'next', KeyR: 'record', KeyN: 'backdrop', KeyC: 'recenter', KeyV: 'reseteyes' };
   PP.keyboardOn = true;
   window.addEventListener('keydown', function (e) {
@@ -217,6 +227,7 @@
     var c = e.code;
     if (KMAP[c]) { kd[KMAP[c]] = true; if (c === 'Space' || c.indexOf('Arrow') === 0) e.preventDefault(); }
     if (KPRESS[c] && !e.repeat) { kEdge[KPRESS[c]] = true; e.preventDefault(); }
+    if (KDANCE[c] && !e.repeat) { kEdge[KDANCE[c]] = true; e.preventDefault(); }
   });
   window.addEventListener('keyup', function (e) { if (KMAP[e.code]) kd[KMAP[e.code]] = false; });
   window.addEventListener('blur', function () { kd = {}; });

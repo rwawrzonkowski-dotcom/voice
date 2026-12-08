@@ -74,3 +74,15 @@
 .wallgrid .chip.thumb img{border:2px solid var(--ink);border-radius:6px}
 #setbar .chip{min-height:44px;padding:0 12px}
 #setbar .chip:disabled{opacity:.45}
+
+/* dance mode */
+.beat{position:absolute;right:8px;bottom:8px;width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:var(--paper);display:flex;align-items:center;justify-content:center;font:700 18px Lexend,system-ui,sans-serif;box-shadow:3px 3px 0 var(--ink);pointer-events:none}
+.beat.on{background:var(--people);transform:translate(3px,3px);box-shadow:none}
+.beat.on.one{background:#e4002b;color:#fff}
+.dhint{margin-top:10px;text-align:center}
+.dmap{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:center;font-size:13px}
+.dmap b{font:700 12px Lexend,system-ui,sans-serif;background:var(--paper);border:2px solid var(--ink);border-radius:6px;padding:0 5px;margin-right:2px}
+.dnext{font:700 13px Lexend,system-ui,sans-serif;margin-top:4px;min-height:18px}
+select.field{min-height:44px;font:700 14px Lexend,system-ui,sans-serif;border:2px solid var(--ink);border-radius:10px;padding:0 8px;background:var(--paper);flex:1 1 120px;min-width:0}
+.touchbar .btn{min-width:72px}
+@media (min-width:560px){.ptabs[data-n="6"]{grid-template-columns:repeat(6,minmax(0,1fr))}}

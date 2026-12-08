@@ -14,6 +14,8 @@
   PP.WALLS = [
     { id: 'classroom', name: 'Classroom', g: 'Scenes' }, { id: 'classroomwall', name: 'Classroom wall', g: 'Scenes' }, { id: 'skyline', name: 'City', g: 'Scenes' }, { id: 'lline', name: 'City on the L', g: 'Scenes' },
     { id: 'brick', name: 'Brick wall', g: 'Scenes' }, { id: 'sky', name: 'Sky', g: 'Scenes' },
+    { id: 'chi-bean', name: 'Bean park', g: 'Chicago' }, { id: 'chi-beach', name: 'Lakefront beach', g: 'Chicago' }, { id: 'chi-pier', name: 'Pier and Ferris wheel', g: 'Chicago' },
+    { id: 'chi-river', name: 'River and bridges', g: 'Chicago' }, { id: 'chi-river-green', name: 'Green river', g: 'Chicago', hide: true }, { id: 'chi-fountain', name: 'Fountain park', g: 'Chicago' }, { id: 'chi-twoflat', name: 'Two-flat street', g: 'Chicago' },
     { id: 'paper-people', name: 'Yellow paper', g: 'Paper', c: SK.TYPE_COLORS.people }, { id: 'paper-action', name: 'Green paper', g: 'Paper', c: SK.TYPE_COLORS.action },
     { id: 'paper-describing', name: 'Blue paper', g: 'Paper', c: SK.TYPE_COLORS.describing }, { id: 'paper-question', name: 'Purple paper', g: 'Paper', c: SK.TYPE_COLORS.question },
     { id: 'paper-social', name: 'Pink paper', g: 'Paper', c: SK.TYPE_COLORS.social }, { id: 'paper-category', name: 'Peach paper', g: 'Paper', c: SK.TYPE_COLORS.category },
