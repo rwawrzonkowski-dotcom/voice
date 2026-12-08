@@ -86,3 +86,35 @@
 select.field{min-height:44px;font:700 14px Lexend,system-ui,sans-serif;border:2px solid var(--ink);border-radius:10px;padding:0 8px;background:var(--paper);flex:1 1 120px;min-width:0}
 .touchbar .btn{min-width:72px}
 @media (min-width:560px){.ptabs[data-n="6"]{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+/* the Show tab */
+@media (min-width:560px){.ptabs[data-n="7"]{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tele{margin:0 auto 8px;padding:10px 14px;max-width:100%;background:var(--paper);border:3px solid var(--ink);border-radius:12px;box-shadow:4px 4px 0 var(--ink);font:700 clamp(22px,4.2vw,40px) Lexend,system-ui,sans-serif;line-height:1.2;text-align:center;white-space:pre-wrap;max-height:28vh;overflow:hidden}
+.scenebox{margin:0 0 12px}
+.scenehead .field{min-height:44px;font-weight:700}
+.shotrow{display:flex;gap:10px;align-items:center;width:100%;padding:6px;margin:0 0 8px;background:var(--paper);border:2px solid var(--ink);border-radius:10px;box-shadow:3px 3px 0 var(--ink);cursor:pointer;min-height:56px}
+.shotrow[aria-pressed="true"]{background:var(--people);transform:translate(3px,3px);box-shadow:none;border-width:3px}
+.shotrow img{display:block;border:2px solid var(--ink);border-radius:4px;background:#fff;object-fit:cover;flex:0 0 auto}
+.shotrow .shtext{display:flex;flex-direction:column;min-width:0;font-size:14px}
+.shotrow .meta{font-size:12px;color:var(--soft)}
+.shotrow .line{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+textarea.field{min-height:76px;resize:vertical;font-family:inherit}
+.exrow.take{gap:8px}
+.printview{position:fixed;inset:0;z-index:60;overflow:auto;background:var(--page);padding:16px}
+.printview .pvbar{display:flex;gap:10px;margin-bottom:14px}
+.printview h1{font-size:26px}
+.printview .grid{display:grid;gap:18px;margin-top:14px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.printview figure{margin:0}
+.printview img{width:100%;display:block;border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink)}
+.printview figcaption{margin-top:8px;font-size:14px}
+.printview .meta{color:var(--soft);font-size:13px}
+.printview .line{font-weight:700}
+#stage:fullscreen{width:100%!important;height:100%!important;border:0;box-shadow:none;background:#000;display:flex;align-items:center;justify-content:center}
+#stage:fullscreen .hud,#stage:fullscreen .recbar,#stage:fullscreen .beat,#stage:fullscreen .toast,#stage:fullscreen .count{display:none!important}
+@media print{
+  body>*:not(#printView){display:none!important}
+  .printview{position:static;overflow:visible;background:#fff;padding:0}
+  .printview .pvbar{display:none}
+  .printview .grid{grid-template-columns:repeat(3,1fr)}
+  .printview figure{break-inside:avoid}
+}

@@ -553,6 +553,8 @@
     if (look && P.D.puffs) drawPuffs(c, L, look, P, P.A.r);
     if (!tr) drawCard(c, L, P);
   };
+  /* handles for the Segments mode (js/sk-seg.js); the check-in itself is unchanged */
+  SK.ciKit = { newD: newD, sideWing: sideWing, bothWings: bothWings, hop: hop, drawVTile: drawVTile, drawTablet: drawTablet, drawConfetti: drawConfetti, drawChrome: drawChrome, drawUmbrella: drawUmbrella, drawFan: drawFan, drawPuffs: drawPuffs, TS: TS, BEAT: BEAT };
   // which look to draw: the scarf one once it is put on
   var ciState0 = SK.ciState;
   SK.ciState = function (model, L, t, o) { var P = ciState0(model, L, t, o); P.scarfOn = function (looks) { return !!(P.D.scarf && looks && looks.scarf); }; return P; };

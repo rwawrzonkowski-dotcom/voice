@@ -28,6 +28,7 @@
   <div class="layout">
     <section class="left" aria-label="Stage">
       <div class="stagewrap">
+        <div id="tele" class="tele" hidden aria-live="polite"></div>
         <div id="stage" class="stage checker">
           <canvas id="pv" aria-label="Live puppet stage"></canvas>
           <div id="hud" class="hud" aria-hidden="true"></div>
@@ -53,7 +54,7 @@
       </div>
     </section>
     <section class="right">
-      <div id="panelTabs" class="ptabs" role="tablist" aria-label="Settings" data-n="6"></div>
+      <div id="panelTabs" class="ptabs" role="tablist" aria-label="Settings" data-n="7"></div>
       <div id="panel" class="panel" role="tabpanel"></div>
     </section>
   </div>
@@ -114,7 +115,12 @@
 <input type="file" id="picWall" accept="image/*" hidden>
 <input type="file" id="picProp" accept="image/*" hidden>
 <input type="file" id="setImport" accept=".dibsset,.json,application/zip" hidden>
+<input type="file" id="showImport" accept=".dibsshow,application/zip" hidden>
 <input type="file" id="openFile" accept=".dibstake,application/zip" hidden>
+<div id="printView" class="printview" hidden>
+  <div class="pvbar"><button type="button" class="btn primary" id="pvPrint">Print</button><button type="button" class="btn" id="pvClose">Close</button></div>
+  <div id="pvBody"></div>
+</div>
 <noscript><p style="padding:24px">DIBS Puppet Studio needs JavaScript.</p></noscript>
 <script src="vendor/three.min.js"></script>
 <script src="js/assets.js"></script>
@@ -134,6 +140,8 @@
 <script src="js/pp-set.js"></script>
 <script src="js/pp-setui.js"></script>
 <script src="js/pp-export.js"></script>
+<script src="js/pp-show.js"></script>
+<script src="js/pp-showui.js"></script>
 <script src="js/pp-dance.js"></script>
 <script src="js/pp-danceui.js"></script>
 <script src="js/pp-ui.js"></script>

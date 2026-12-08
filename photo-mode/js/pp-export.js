@@ -122,7 +122,7 @@
   /* ---------- video ---------- */
   function canvasBlob(cv) { return new Promise(function (res) { cv.toBlob(res, 'image/png'); }); }
   /* how a take's set is drawn in an export: o.bg 'green' or 'none' replaces the wall and floor, o.props false leaves the props out, o.solid turns a see-through wall into cream paper */
-  function setOpts(take, o) { return { set: take.set, bg: o.bg, solid: !!o.solid, props: o.props !== false }; }
+  function setOpts(take, o) { return { set: take.set, bg: o.bg, solid: !!o.solid, props: o.props !== false, framing: o.framing }; }
   /* MP4 from the take, frame by frame. o = { aspect, backdrop, audio (AudioBuffer or null), onProgress, isCancelled } -> { blob, audio, voice, w, h } */
   PP.exportMp4 = function (take, o) {
     var sz = PP.sizeFor(o.aspect);

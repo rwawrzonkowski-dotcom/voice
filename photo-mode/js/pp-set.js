@@ -215,15 +215,31 @@
   /* ---------- a whole frame ---------- */
   /* f = { t, slots: [{ kind, color, ps }] }. o = { set, bg, solid, props: false to leave the props out, placed: an array that receives where each prop was drawn }.
      Without o.set, backdrop (a wall id) is the whole set. */
+  /* framings for a shot: a fixed zoom into the stage. wide is the whole stage, medium is 1.3 times closer, close is 2 times closer and follows the lead puppet's head. */
+  PP.FRAMINGS = { wide: { id: 'wide', name: 'Wide', z: 1 }, medium: { id: 'medium', name: 'Medium', z: 1.3 }, close: { id: 'close', name: 'Close', z: 2 } };
+  PP.HEAD_UP = 108;   // the middle of the head is this many puppet units above the feet
+  /* where the crop of a framing starts, in pixels of the zoomed stage (VW by VH). f.slots[0] leads. */
+  PP.cropFor = function (framing, W, H, VW, VH, f) {
+    var ox = (VW - W) / 2, oy, lead = null, i;
+    for (i = 0; i < f.slots.length; i++) if (f.slots[i] && f.slots[i].ps) { lead = f.slots[i]; break; }
+    if (framing === 'close' && lead) {
+      var pl = PP.place(VW, VH, lead.ps);
+      ox = pl.cx - W / 2; oy = pl.by - PP.HEAD_UP * pl.u - H * 0.4;
+    } else oy = VH * 0.86 - H * 0.9;
+    return { x: Math.round(Math.max(0, Math.min(VW - W, ox))), y: Math.round(Math.max(0, Math.min(VH - H, oy))) };
+  };
+  /* f = { t, slots: [{ kind, color, ps }] }. o = { set, bg, solid, props: false to leave the props out, placed: an array that receives where each prop was drawn, framing: 'wide' | 'medium' | 'close' }.
+     Without o.set, backdrop (a wall id) is the whole set. */
   PP.drawFrame = function (ctx, W, H, f, backdrop, o) {
     o = o || {};
     var set = o.set || { wall: backdrop || 'classroom', floor: 'none', floorY: 0.74, props: [], pics: {} };
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    var bg = PP.bgCanvas(set, W, H, o); if (bg) ctx.drawImage(bg, 0, 0);
+    var fr = PP.FRAMINGS[o.framing], z = fr && !o.placed ? fr.z : 1, VW = Math.round(W * z), VH = Math.round(H * z), cr = z > 1 ? PP.cropFor(o.framing, W, H, VW, VH, f) : { x: 0, y: 0 };
+    var bg = PP.bgCanvas(set, VW, VH, o); if (bg) { if (z > 1) ctx.drawImage(bg, cr.x, cr.y, W, H, 0, 0, W, H); else ctx.drawImage(bg, 0, 0); }
     var back = [], mid = [], front = [];
     if (o.props !== false) (set.props || []).forEach(function (pr) {
-      var g = PP.propGeom(W, H, pr, set); if (!g) return;
+      var g = PP.propGeom(VW, VH, pr, set); if (!g) return;
       var it = { t: 0, pr: pr, g: g, y: pr.y };
       (pr.layer === 'back' ? back : (pr.layer === 'front' ? front : mid)).push(it);
     });
@@ -233,9 +249,9 @@
     var placed = o.placed; if (placed) placed.length = 0;
     [back, mid, front].forEach(function (list) {
       list.forEach(function (it) {
-        if (it.t === 1) { var L = PP.puppetLayer(W, H, it.slot, f.t); if (L) ctx.drawImage(L.cv, L.x, L.y); return; }
-        var P = PP.propLayer(W, H, it.pr, set, it.g);
-        if (P) { ctx.drawImage(P.cv, P.x, P.y); if (placed) placed.push({ pr: it.pr, g: it.g, L: P }); }
+        if (it.t === 1) { var L = PP.puppetLayer(VW, VH, it.slot, f.t, z > 1 ? { x: cr.x, y: cr.y, w: W, h: H } : null); if (L) ctx.drawImage(L.cv, L.x - cr.x, L.y - cr.y); return; }
+        var P = PP.propLayer(VW, VH, it.pr, set, it.g);
+        if (P) { ctx.drawImage(P.cv, P.x - cr.x, P.y - cr.y); if (placed) placed.push({ pr: it.pr, g: it.g, L: P }); }
       });
     });
   };

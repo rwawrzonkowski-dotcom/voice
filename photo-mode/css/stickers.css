@@ -52,8 +52,6 @@ button,input,select{font:inherit;color:inherit}
 .ptabs[data-n="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
 .ptabs .chip{min-height:44px;min-width:0;padding:0 4px;font-size:13px}
 @media (min-width:560px){
-  .modes .short{display:none}
-  .modes .full{display:inline}
   .ptabs,.ptabs[data-n="4"]{grid-template-columns:repeat(6,minmax(0,1fr))}
   .ptabs[data-n="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
   .ptabs[data-n="5"]{grid-template-columns:repeat(5,minmax(0,1fr))}

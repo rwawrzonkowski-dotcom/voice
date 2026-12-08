@@ -86,6 +86,7 @@
   ICONS.back = function (c) { c.strokeStyle = INK; c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(82, 50); c.lineTo(20, 50); c.moveTo(42, 28); c.lineTo(20, 50); c.lineTo(42, 72); c.stroke(); };
   ICONS.gear = function (c) { c.fillStyle = '#b8681f'; c.beginPath(); for (var i = 0; i < 16; i++) { var a = i / 16 * 6.2832, r = i % 2 ? 34 : 46; c.lineTo(50 + Math.cos(a) * r, 50 + Math.sin(a) * r); } c.closePath(); c.fill(); c.fillStyle = '#e8923a'; c.beginPath(); c.arc(50, 50, 14, 0, 6.2832); c.fill(); };
   ICONS.camera = function (c) { c.beginPath(); SK.roundRect(c, 12, 28, 76, 54, 8); c.fillStyle = '#cfe3f7'; c.fill(); c.strokeStyle = INK; c.lineWidth = 6; c.stroke(); c.beginPath(); c.arc(50, 56, 15, 0, 6.2832); c.stroke(); c.beginPath(); c.moveTo(36, 28); c.lineTo(42, 18); c.lineTo(58, 18); c.lineTo(64, 28); c.stroke(); };
+  ART.ICONS = ICONS;
   ART.hasIcon = function (n) { return !!ICONS[n]; };
   ART.icon = function (c, name, x, y, size, arg) {
     var f = ICONS[name]; if (!f) return;

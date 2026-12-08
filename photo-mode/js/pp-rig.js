@@ -99,17 +99,24 @@
     return { u: u, cx: W / 2 + clamp(ps.x, -1, 1) * range, by: H * PP.depthY(ps.z) };
   };
   /* one puppet as a die-cut cardboard layer. Returns { cv, x, y } for drawImage. The canvas belongs to the pool and is only good until the next call of the same size. */
-  PP.puppetLayer = function (W, H, slot, tsec) {
+  PP.puppetLayer = function (W, H, slot, tsec, clip) {
     var look = PP.look(slot.kind, slot.color); if (!look) return null;
     var pl = PP.place(W, H, slot.ps), u = pl.u, Lw = Math.ceil(156 * u), Lh = Math.ceil(172 * u), sc = PP.sceneOf(look, slot.ps, tsec);
-    var comp = SK.workCanvas('ppcomp' + Lw + 'x' + Lh, Lw, Lh), c = comp.getContext('2d');
-    if (sc.mir < 0) c.setTransform(-1, 0, 0, 1, Lw, 0);
+    var gx = Math.round(pl.cx - Lw / 2), gy = Math.round(pl.by - (Lh - 18 * u)), ox = 0, oy = 0, cw = Lw, ch = Lh, pads = SK.padsFor(Math.min(W, H), STYLE);
+    if (clip) {   // only the part of the puppet that lands in the crop (and a margin for the die-cut): a close shot is much cheaper to draw
+      var m = Math.ceil(pads.r + pads.ed + pads.sh) + 3;
+      var x0 = Math.max(0, clip.x - m - gx), y0 = Math.max(0, clip.y - m - gy), x1 = Math.min(Lw, clip.x + clip.w + m - gx), y1 = Math.min(Lh, clip.y + clip.h + m - gy);
+      if (x1 <= x0 || y1 <= y0) return null;
+      ox = x0; oy = y0; cw = x1 - x0; ch = y1 - y0;
+    }
+    var comp = SK.workCanvas('ppcomp' + cw + 'x' + ch, cw, ch), c = comp.getContext('2d');
+    if (sc.mir < 0) c.setTransform(-1, 0, 0, 1, Lw - ox, -oy); else c.setTransform(1, 0, 0, 1, -ox, -oy);
     SK.drawChar(c, look, sc.sc, { cx: Lw / 2, by: Lh - 18 * u, u: u }, { brads: true });
     c.setTransform(1, 0, 0, 1, 0, 0);
-    var pads = SK.padsFor(Math.min(W, H), STYLE), out;
-    if (PP.fast && Math.max(W, H) <= 1100) out = fastFinish(comp, Lw, Lh, pads);   // the live preview: fewer samples, same look
-    else out = SK.finishLayer(comp, Lw, Lh, STYLE, pads);
-    return { cv: out, x: Math.round(pl.cx - Lw / 2), y: Math.round(pl.by - (Lh - 18 * u)) };
+    var out;
+    if (PP.fast && Math.max(W, H) <= 1100) out = fastFinish(comp, cw, ch, pads);   // the live preview: fewer samples, same look
+    else out = SK.finishLayer(comp, cw, ch, STYLE, pads);
+    return { cv: out, x: gx + ox, y: gy + oy };
   };
 
   PP.fast = true;

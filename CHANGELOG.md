@@ -2,6 +2,12 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-08: Puppet Studio shows and storyboard, Stickers Segments
+
+- Puppet Studio has a Show tab (`js/pp-show.js`, `js/pp-showui.js`). A show is scenes and shots; each shot has its own set, one or two puppets, a Wide, Medium or Close framing, a script line and a note. Add, move up or down (or drag), duplicate and delete shots; select one to load it on the stage. The script shows large above the stage while you record that shot and is never in the video. Keep several takes per shot and star the best. Storyboard sheet as a PNG, a print view and a printable HTML page. Export show makes a zip with `01-01-name.mp4` clips of the starred takes (30 fps, 1080 by 1920 or 1920 by 1080 of the framing), the storyboard picture and `shot-list.txt` (how to import in order into iMovie and CapCut). Show window is a clean full screen stage for Zoom or Meet, left with Esc or by holding View. Shows are kept by name in this browser and as `.dibsshow` files.
+- DIBS Stickers has a fifth mode, Segments (`js/sk-seg.js`, `js/sk-segui.js`): an intro card, 3 to 6 segments and a goodbye, about 30 to 60 seconds, 9 by 16 or square, on the same paper VOICE screens as Check-in. Types: Question and choices, Word of the day, Feelings check, This or that, Count it, Calendar and Steps. Three starter templates (Feelings, Word of the day, How-to steps). A GIF, video or picture of each segment, and the whole video as one MP4 at 30 frames a second. Check-in is unchanged.
+- Cache bumped to v22, new files added to the service worker.
+
 ## 2026-12-08: Puppet Studio Chicago walls and dance mode
 
 - Six new Chicago walls in flat cut paper (`js/pp-chicago.js`): Bean park, Lakefront beach, Pier and Ferris wheel, River and bridges with a Green river toggle, Fountain park and Two-flat street. They are in the Set tab (group Chicago), in the backdrop chips and in the View button cycle. No logos, names or signs.

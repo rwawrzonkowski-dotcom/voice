@@ -21,7 +21,7 @@
   if (S.aspect !== '16:9') S.aspect = '9:16';
   if (!PP.isWall(S.backdrop)) S.backdrop = 'classroom';
   S.kinds.forEach(function (k, i) { if (!DP.PUPPETS[k.kind]) S.kinds[i] = DEFAULTS.kinds[i]; });
-  if (['puppets', 'set', 'dance', 'voice', 'pad', 'take'].indexOf(S.panel) < 0) S.panel = 'puppets';
+  if (['puppets', 'set', 'show', 'dance', 'voice', 'pad', 'take'].indexOf(S.panel) < 0) S.panel = 'puppets';
   function persist() { try { localStorage.setItem('dibs-puppet-settings', JSON.stringify(S)); } catch (e) {} }
   PP.loadMap();
 
@@ -55,6 +55,7 @@
   var pv = $('pv'), pctx = pv.getContext('2d'), stage = $('stage');
   function aspectRatio() { return (mode === 'review' && take ? take.aspect : S.aspect) === '16:9' ? 16 / 9 : 9 / 16; }
   function layoutStage() {
+    if (SV.fullscreen()) return sizeCanvas();
     var wrap = stage.parentNode, r = aspectRatio(), availW = wrap.clientWidth || 360, vh = window.innerHeight, small = window.innerWidth < 900;
     var landscapePhone = vh < 520 && window.innerWidth > vh;
     var maxH = landscapePhone ? vh - 120 : (small ? Math.min(vh * 0.62, 700) : vh - 270);
@@ -65,6 +66,10 @@
   }
   function sizeCanvas() {
     var cw = stage.clientWidth, ch = stage.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2), q = perf.q;
+    if (SV.fullscreen()) {      // the show window: the stage as large as the screen allows, in its own shape, centered
+      var r = aspectRatio(), fw = Math.min(window.innerWidth, window.innerHeight * r), fh = fw / r;
+      cw = fw; ch = fh; pv.style.width = Math.round(fw) + 'px'; pv.style.height = Math.round(fh) + 'px';
+    } else if (pv.style.width) { pv.style.width = ''; pv.style.height = ''; }
     var w = Math.max(160, Math.round(cw * dpr * q)), h = Math.max(160, Math.round(ch * dpr * q)), cap = 1280, m = Math.max(w, h);
     if (m > cap) { w = Math.round(w * cap / m); h = Math.round(h * cap / m); }
     if (pv.width !== w || pv.height !== h) { pv.width = w; pv.height = h; }
@@ -136,7 +141,7 @@
     PP.loadLooks([{ kind: kind, color: color }]).then(function () {
       if (mode === 'review' && take) { if (take.slots[i]) { take.slots[i].kind = kind; take.slots[i].color = color; } }
       else if (slots[i]) { slots[i].kind = kind; slots[i].color = color; }
-      S.kinds[i] = { kind: kind, color: color }; persist(); renderPanel();
+      S.kinds[i] = { kind: kind, color: color }; persist(); renderPanel(); SV.castChanged();
     }, function () { say('Could not draw that character.', true); });
   }
   function applyPressed(i, sl, pr, canSwap) {
@@ -154,11 +159,11 @@
     PP.loadLooks([{ kind: k, color: S.kinds[1].color }]).then(function () {
       if (slots[1]) return;
       slots[1] = PP.newSlot(k, S.kinds[1].color); slots[1].ps.x = 0.45; slots[0].ps.x = Math.min(slots[0].ps.x, -0.45); slots[1].ps.face = -1;
-      toast('Player 2 joined as ' + kindName(k)); renderPanel();
+      toast('Player 2 joined as ' + kindName(k)); renderPanel(); SV.castChanged();
     });
   }
 
-  var DU = PP.danceui, DN = PP.dance;
+  var DU = PP.danceui, DN = PP.dance, SV = PP.showui;
   function dOn() { return DU.on() && mode !== 'review'; }
   /* keys and buttons that mean something else in dance mode */
   var DANCE_OFF = ['hop', 'emote', 'toggle', 'eup', 'edown', 'eleft', 'eright', 'recenter', 'reseteyes'];
@@ -206,7 +211,7 @@
     }
     // the keys and buttons that belong to the whole page
     if (in0.pressed.record) toggleRecord();
-    if (in0.pressed.backdrop) nextBackdrop();
+    if (in0.pressed.backdrop && !SV.fullscreen()) nextBackdrop();
     var live = mode === 'live';
     var in1 = p2 ? mergeInput(p2, null, false) : null;
     if (in1 && dance) { DANCE_OFF.forEach(function (k) { delete in1.pressed[k]; }); in1.walk = false; }
@@ -285,7 +290,7 @@
     if (mode !== 'rec') return;
     var r = rec, rc = recorder;
     mode = 'review'; $('recbar').hidden = true; kept = false;
-    take = { fps: PP.FPS, n: r.frames, aspect: S.aspect, backdrop: wset.wall, set: PP.cloneSet(wset), slots: r.slots, voice: null, _audio: null, dance: r.dance ? DU.snapshot() : null };
+    take = { fps: PP.FPS, n: r.frames, aspect: S.aspect, backdrop: wset.wall, set: PP.cloneSet(wset), slots: r.slots, voice: null, _audio: null, dance: r.dance ? DU.snapshot() : null, _shot: SV.activeId() };
     DU.stopAudio();
     if (take.n < 2) { toast('That was too short. Try again.'); take = null; mode = 'live'; layoutStage(); renderBar(); renderPanel(); return; }
     function finish(blob) {
@@ -338,7 +343,7 @@
     // the input is ignored in review, but still read so the buttons feel alive
     var inputs = lastPads, p1 = inputs.pads[0], kb = inputs.kb, pr = {};
     [p1, kb].forEach(function (s) { if (s && s.pressed) for (var k in s.pressed) pr[k] = true; });
-    if (pr.backdrop) nextBackdrop();
+    if (pr.backdrop && !SV.fullscreen()) nextBackdrop();
     if (pr.record) toast('Press Retake to record again, or Keep to save this take.');
   }
 
@@ -350,7 +355,7 @@
   }
   function render() {
     var f = frameForScreen(), ed = PP.setui.editing();
-    try { PP.drawFrame(pctx, pv.width, pv.height, f, null, { set: curSet(), placed: ed ? PP.setui.placed : null }); } catch (e) { /* a character still loading */ }
+    try { PP.drawFrame(pctx, pv.width, pv.height, f, null, { set: curSet(), placed: ed ? PP.setui.placed : null, framing: ed ? 'wide' : SV.framing(mode === 'review' && take ? take._shot : '') }); } catch (e) { /* a character still loading */ }
     if (ed) PP.setui.overlay(pctx, pv.width, pv.height);
   }
   function adaptQuality() {
@@ -377,7 +382,7 @@
         '<input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position in the take" style="flex:1 1 120px;min-width:90px">' +
         '<span class="tm" id="tm"></span>' +
         '<button type="button" class="btn" id="retakeBtn">' + (kept ? 'Record a new take' : 'Retake') + '</button>' +
-        '<button type="button" class="btn primary" id="keepBtn">' + (kept ? 'Save' : 'Keep and save') + '</button>';
+        (take && take._shot && !take._stored ? '<button type="button" class="btn primary" id="keepShotBtn">Keep take for this shot</button>' : '<button type="button" class="btn primary" id="keepBtn">' + (kept ? 'Save' : 'Keep and save') + '</button>');
     }
     b.innerHTML = h;
     var q = function (id) { return $(id); };
@@ -390,6 +395,7 @@
     if (q('playBtn')) q('playBtn').onclick = function () { setPlaying(!pb.playing); };
     if (q('seek')) q('seek').oninput = function () { var d = take.n / PP.FPS; pb.pos = this.value / 1000 * d; pb.start = performance.now() - pb.pos * 1000; if (pb.audio) { try { pb.audio.currentTime = pb.pos; } catch (e) {} } if (pb.playing && take.dance && take.dance._song) DU.playReview(pb.pos); };
     if (q('retakeBtn')) q('retakeBtn').onclick = retake;
+    if (q('keepShotBtn')) q('keepShotBtn').onclick = function () { SV.keepTake(take); };
     if (q('keepBtn')) q('keepBtn').onclick = function () { kept = true; renderBar(); openSave(); };
     var bd = '', i;
     PP.BACKDROPS.forEach(function (d) { bd += '<button type="button" class="chip" data-bd="' + d.id + '" aria-pressed="' + (curSet().wall === d.id || (d.id === 'chi-river' && curSet().wall === 'chi-river-green')) + '">' + d.name + '</button>'; });
@@ -407,7 +413,7 @@
     toast('Backdrop: ' + nx.name);
   }
   function setBackdrop(id) { curSet().wall = id; if (mode === 'review' && take) take.backdrop = id; S.backdrop = id; persist(); setChanged(); renderBar(); renderPanel(); }
-  function setAspect(a) { if (mode === 'review' && take) take.aspect = a; S.aspect = a; persist(); renderBar(); layoutStage(); }
+  function setAspect(a) { if (mode === 'review' && take) take.aspect = a; S.aspect = a; persist(); renderBar(); layoutStage(); SV.aspectChanged(a); }
   $('bdChips').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && b.getAttribute('data-bd')) setBackdrop(b.getAttribute('data-bd')); });
   $('shChips').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b && b.getAttribute('data-asp')) setAspect(b.getAttribute('data-asp')); });
 
@@ -443,7 +449,7 @@
     if (html !== dirtyHud) { dirtyHud = html; $('hud').innerHTML = html; }
     if (mode === 'review' && take && take.dance) DU.light(pb.pos, take.dance.bpm, true);
     else DU.light(DU.clock(), DU.bpm(), dOn());
-    DU.updateHint();
+    DU.updateHint(); SV.tick();
     var pnl = S.panel;
     if (pnl === 'voice') { var m = $('lvl'); if (m) m.style.width = Math.round(clamp(mic.level * S.gain / 0.15, 0, 1) * 100) + '%'; }
     if (pnl === 'pad') updateDiagram();
@@ -451,7 +457,7 @@
   function lastWalking(i) { var p = lastPads.pads[i] || (i === 0 ? lastPads.kb : null); return !!(p && p.held && p.held.walk); }
 
   /* ---------- the panel ---------- */
-  var TABS = [['puppets', 'Puppets'], ['set', 'Set'], ['dance', 'Dance'], ['voice', 'Voice'], ['pad', 'Controller'], ['take', 'Take']];
+  var TABS = [['puppets', 'Puppets'], ['set', 'Set'], ['show', 'Show'], ['dance', 'Dance'], ['voice', 'Voice'], ['pad', 'Controller'], ['take', 'Take']];
   function renderTabs() {
     $('panelTabs').innerHTML = TABS.map(function (t) { return '<button type="button" class="chip" role="tab" data-panel="' + t[0] + '" aria-pressed="' + (S.panel === t[0]) + '" aria-selected="' + (S.panel === t[0]) + '">' + t[1] + '</button>'; }).join('');
   }
@@ -482,7 +488,9 @@
   function renderPanel() {
     var p = $('panel'), h = '', i;
     renderTabs();
-    if (S.panel === 'set') {
+    if (S.panel === 'show') {
+      h = SV.panelHtml();
+    } else if (S.panel === 'set') {
       h = PP.setui.panelHtml();
     } else if (S.panel === 'dance') {
       h = DU.panelHtml();
@@ -526,9 +534,10 @@
     if (q('saveOpen')) q('saveOpen').onclick = function () { kept = true; renderBar(); openSave(); };
     if (q('retakeP')) q('retakeP').onclick = retake;
     if (q('openBtn')) q('openBtn').onclick = function () { $('openFile').click(); };
-    if (q('dropP2')) q('dropP2').onclick = function () { slots[1] = null; slots[0].ps.x = 0; renderPanel(); };
+    if (q('dropP2')) q('dropP2').onclick = function () { slots[1] = null; slots[0].ps.x = 0; renderPanel(); SV.castChanged(); };
     void i;
     if (S.panel === 'set') PP.setui.afterRender();
+    if (S.panel === 'show') SV.afterRender();
   }
   $('panel').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;
@@ -721,9 +730,9 @@
     cur = r;
     if (lastUrl) { try { URL.revokeObjectURL(lastUrl); } catch (e) {} }
     lastUrl = URL.createObjectURL(r.blob);
-    $('resTitle').textContent = r.kind === 'video' ? 'Your video' : 'Ready to save';
-    $('resBox').innerHTML = r.kind === 'video' ? '<video controls loop playsinline src="' + lastUrl + '"></video>' : '';
-    $('resBox').hidden = r.kind !== 'video';
+    $('resTitle').textContent = r.kind === 'video' ? 'Your video' : (r.kind === 'image' ? 'Your picture' : 'Ready to save');
+    $('resBox').innerHTML = r.kind === 'video' ? '<video controls loop playsinline src="' + lastUrl + '"></video>' : (r.kind === 'image' ? '<img alt="The finished picture" src="' + lastUrl + '">' : '');
+    $('resBox').hidden = r.kind !== 'video' && r.kind !== 'image';
     $('resInfo').textContent = r.info; $('resHelp').textContent = r.help || '';
     var dl = $('resDownload'); dl.href = lastUrl; dl.setAttribute('download', r.name + '.' + r.ext);
     var file = null; try { file = new File([r.blob], r.name + '.' + r.ext, { type: r.type }); } catch (e) {}
@@ -762,7 +771,7 @@
   var saveT = 0;
   function setChanged() {
     clearTimeout(saveT);
-    saveT = setTimeout(function () { if (curSet() === wset) PP.sets.put(wset, PP.sets.WORK).then(null, function (e) { toast(e.message, 5000); }); }, 700);
+    saveT = setTimeout(function () { if (curSet() === wset) { PP.sets.put(wset, PP.sets.WORK).then(null, function (e) { toast(e.message, 5000); }); SV.stageChanged(); } }, 700);
   }
   PP.setui.init({ pv: pv, getSet: curSet, panel: function () { return S.panel; }, mode: function () { return mode; }, toast: toast, say: say, renderPanel: renderPanel, changed: function () { setChanged(); } });
   PP.onPropLoaded = function () { };
@@ -780,6 +789,33 @@
   });
   /* with backups on the leader stands a little closer in, so three puppets fit */
   function fixLeader(on) { var s = slots[0]; if (!s) return; if (on) { s.ps.z = DN.LEADER_Z; s.ps.x = 0; } else if (s.ps.z === DN.LEADER_Z) s.ps.z = 1; }
+  /* the Show tab: what it can ask of this page */
+  function applyStage(set, cast, aspect) {
+    if (aspect && aspect !== S.aspect) { S.aspect = aspect; persist(); }
+    return PP.loadLooks(cast).then(function () {
+      if (mode !== 'live') return;
+      var s = PP.cloneSet(set), i;
+      wset.wall = s.wall; wset.wallPic = s.wallPic; wset.floor = s.floor; wset.floorY = s.floorY; wset.pics = s.pics; wset.props = s.props; wset._bg = null; PP.invalidateBg(); S.backdrop = s.wall;
+      slots[0] = PP.newSlot(cast[0].kind, cast[0].color || 0); slots[1] = cast[1] ? PP.newSlot(cast[1].kind, cast[1].color || 0) : null;
+      if (slots[1]) { slots[0].ps.x = -0.45; slots[1].ps.x = 0.45; slots[1].ps.face = -1; }
+      for (i = 0; i < 2; i++) if (cast[i]) S.kinds[i] = { kind: cast[i].kind, color: cast[i].color || 0 };
+      persist(); PP.setui.reset(); PP.ready(wset); layoutStage(); renderBar(); renderPanel();
+    }, function () { say('Could not draw that puppet.', true); });
+  }
+  function reviewTake(t) {
+    if (mode === 'rec' || mode === 'count') return say('Stop recording first.', true);
+    PP.loadLooks(PP.takeKinds(t)).then(function () {
+      stopPlayback(); take = t; take._audio = null; kept = true; mode = 'review'; S.aspect = t.aspect; PP.setui.reset(); PP.ready(t.set);
+      layoutStage(); startPlayback(0); renderBar(); renderPanel();
+    });
+  }
+  function leaveReview() { if (mode === 'review') retake(); }
+  SV.init({
+    S: S, mode: function () { return mode; }, panel: function () { return S.panel; }, getSet: function () { return wset; }, getSlots: function () { return slots; }, pads: function () { return lastPads.pads; },
+    applyStage: applyStage, reviewTake: reviewTake, leaveReview: leaveReview, toast: toast, say: say, renderPanel: renderPanel, renderBar: renderBar, layoutStage: layoutStage,
+    setAspect: function (a) { setAspect(a); }, showResult: showResult,
+    startJob: function () { if (job) return false; job = { cancelled: false }; return true; }, showProgress: showProgress, setProgress: setProgress, endJob: endJob, cancelled: function () { return !!(job && job.cancelled); }
+  });
   PP.sets.get(PP.sets.WORK).then(function (w) {
     if (mode !== 'live') return;
     wset.wall = w.wall; wset.wallPic = w.wallPic; wset.floor = w.floor; wset.floorY = w.floorY; wset.pics = w.pics; wset.props = w.props; wset._bg = null; PP.invalidateBg(); S.backdrop = w.wall; renderBar(); renderPanel();
@@ -793,7 +829,7 @@
   }, function (e) { say('Could not draw the puppets: ' + (e && e.message || e), true); });
 
   /* a few handles for tests */
-  window.PPUI = { get set() { return curSet(); }, get wset() { return wset; }, get result() { return cur; }, get mode() { return mode; }, get slots() { return slots; }, get take() { return take; }, S: S, perf: perf, startRecordFlow: startRecordFlow, stopRecording: stopRecording, toggleRecord: toggleRecord, retake: retake, openSave: openSave, setSheet: function (a, b, c) { if (a) sheet.aspect = a; if (b) sheet.bg = b; if (c) sheet.sound = c; }, mic: mic, DU: DU, setKind: setKind, joinPlayer2: joinPlayer2, doMp4: doMp4, doPng: doPng, doWav: doWav, doTake: doTake, getPos: function () { return pb.pos; } };
+  window.PPUI = { showResult: showResult, get set() { return curSet(); }, get wset() { return wset; }, get result() { return cur; }, get mode() { return mode; }, get slots() { return slots; }, get take() { return take; }, S: S, perf: perf, startRecordFlow: startRecordFlow, stopRecording: stopRecording, toggleRecord: toggleRecord, retake: retake, openSave: openSave, setSheet: function (a, b, c) { if (a) sheet.aspect = a; if (b) sheet.bg = b; if (c) sheet.sound = c; }, mic: mic, DU: DU, setKind: setKind, joinPlayer2: joinPlayer2, doMp4: doMp4, doPng: doPng, doWav: doWav, doTake: doTake, getPos: function () { return pb.pos; } };
 
   if ('serviceWorker' in navigator && (location.protocol === 'http:' || location.protocol === 'https:')) window.addEventListener('load', function () {
     var hadSw = !!navigator.serviceWorker.controller, reloaded = false;
