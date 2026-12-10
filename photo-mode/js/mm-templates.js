@@ -100,13 +100,15 @@
     props: [],
     cast: [{ k: 'dibs', x: 0, z: 1.35, eyes: 'wide', mouth: 1, emote: 'exclaim', ems: 0.7, wa: 24, wb: 24 }] })] });
 
-  /* 10 Gru's Plan */
+  /* 10 Kombucha Girl */
   (function () {
-    var rects = [[24, 24, 508, 508], [548, 24, 508, 508], [24, 548, 508, 508], [548, 548, 508, 508]], i, panels = [];
-    for (i = 0; i < 4; i++) panels.push({ r: rects[i], wall: 'classroomwall', floor: 'tile', floorY: 0.74, props: [P('chalkboard-blank', 0.64, 0.56, 0.95, 'back', false)],
-      cast: [i < 3 ? { k: 'dibs', x: -0.7, z: 1.3, eyes: 'happy', mouth: 0.3, head: 6, look: 1, wb: 80, lean: 2, pointer: 'stick', aim: { x: 0.5, y: 0.42, k: 1, side: 1 } }
-        : { k: 'dibs', x: -0.7, z: 1.3, eyes: 'wide', emote: 'sweat', head: 12, look: 1, px: 0.8, wb: 0, lean: 4, pointer: 'stick', aim: { x: 0.4, y: 0.62, k: 0, side: 1 } }] });
-    T.push({ id: 'grus-plan', title: 'The plan, in four boards', name: "Gru's Plan", bg: CREAM, blanks: [], panels: panels });
+    var L = rows(3, 496, 16, 24, true), panels = [], walls = ['paper-category', 'paper-question', 'paper-category'], i;
+    var casts = [
+      { k: 'dibs', x: 0, z: 1.85, eyes: 'open', hold: 'mug', wb: 70, head: 6, look: 1, px: 0.4, mouth: 0.1 },
+      { k: 'dibs', x: 0, z: 1.85, eyes: 'squint', hold: 'mug', wb: 40, head: -12, lean: -6, mouth: 0.45 },
+      { k: 'dibs', x: 0, z: 1.85, eyes: 'open', lid: 0.25, hold: 'mug', wb: 70, head: 12, look: 1, px: 0.6, mouth: 0.15, emote: 'question', ems: 0.7 }];
+    for (i = 0; i < 3; i++) panels.push({ r: L.rects[i], wall: walls[i], floor: 'none', props: [], cast: [casts[i]] });
+    T.push({ id: 'kombucha-sip', title: 'Sip, yuck, hmm', name: 'Kombucha Girl', bg: CREAM, blanks: L.blanks, panels: panels });
   })();
 
   /* 11 Panik Kalm Panik */
@@ -136,11 +138,14 @@
     wall: 'paper-category', floor: 'none', band: [0.84, CREAM], props: [],
     cast: [{ k: 'dibs', x: 0, z: 1.3, eyes: 'open', lid: 0.42, mouth: 0.08, head: 12, wb: 150, lean: 3 }] })] });
 
-  /* 15 Once again asking */
-  T.push({ id: 'once-again-asking', title: 'Waiting in the cold', name: 'I Am Once Again Asking', bg: null, blanks: [], panels: [one({
-    wall: 'sky', floor: 'none',
-    props: [P('bench', 0.5, 0.78, 1.8, 'back', false), P('snowpile', 0.14, 0.93, 0.6, 'middle', false), P('snowpile', 0.88, 0.93, 0.55, 'middle', true), P('snowcap', 0.5, 0.46, 0.5, 'front', false)],
-    cast: [{ k: 'dibs', x: 0, z: 0.88, neck: 'scarf', eyes: 'open', lid: 0.2, wa: 12, wb: 12, head: 3 }] })] });
+  /* 15 Sleeping then wide awake */
+  (function () {
+    var L = rows(2, 508, 16, 24);
+    T.push({ id: 'sleep-then-awake', title: 'Asleep, then wide awake', name: 'Sleeping Shaq', bg: CREAM, blanks: L.blanks, panels: [
+      { r: L.rects[0], wall: 'paper-question', floor: 'none', props: [], cast: [{ k: 'dibs', x: 0, z: 1.55, eyes: 'sleepy', lid: 0.95, emote: 'zzz', head: 16, bend: 6 }] },
+      { r: L.rects[1], wall: 'paper-people', floor: 'none', props: [], cast: [{ k: 'dibs', x: 0, z: 1.55, eyes: 'wide', emote: 'exclaim', ems: 0.7, mouth: 0.8, wa: 60, wb: 60 }] }
+    ] });
+  })();
 
   /* 16 Side-eye */
   T.push({ id: 'side-eye', title: 'The side-eye', name: 'Side-Eyeing Chloe', bg: null, blanks: [], panels: [one({
@@ -161,11 +166,13 @@
     ] });
   })();
 
-  /* 19 Waiting at the bus stop */
-  T.push({ id: 'waiting-bus-stop', title: 'Still waiting for the bus', name: 'Waiting Skeleton', bg: null, blanks: [], panels: [one({
-    wall: 'skyline', floor: 'sidewalk', floorY: 0.74,
-    props: [P('busstop-blank', 0.88, 0.86, 0.8, 'middle', false), P('bench', 0.43, 0.88, 0.83, 'back', false), P('snowpile', 0.43, 0.93, 0.5, 'front', false), P('snowcap', 0.43, 0.47, 0.45, 'front', false)],
-    cast: [{ k: 'dibs', x: -0.2, z: 0.75, eyes: 'sleepy', emote: 'zzz', head: 14, bend: 6 }] })] });
+  /* 19 Two guys on a bus */
+  T.push({ id: 'two-on-the-l', title: 'Two windows on the L', name: 'Two Guys on a Bus', bg: CREAM,
+    blanks: [[24, 24, 1032, 130], [24, 906, 1032, 150]],
+    panels: [
+      { r: [24, 170, 508, 720], wall: 'brick', floor: 'none', props: [], cast: [{ k: 'dibs', x: 0, z: 1.55, eyes: 'sad', emote: 'tears', ems: 0.6, head: -8, look: -1, px: -0.8, lean: -2 }] },
+      { r: [548, 170, 508, 720], wall: 'chi-beach', floor: 'none', props: [], cast: [{ k: 'chance', x: 0, z: 1.55, face: 1, eyes: 'happy', mouth: 0.5, head: 6, wa: 30, wb: 30 }] }
+    ] });
 
   /* 20 Squidward window */
   T.push({ id: 'window-watcher', title: 'Watching from the window', name: 'Squidward Looking Out the Window', bg: CREAM,
@@ -210,11 +217,13 @@
       { r: [548, 170, 508, 720], wall: 'paper-people', floor: 'none', props: [], cast: [{ k: 'dibs', x: 0, z: 1.55, eyes: 'open', lid: 0.6, head: -10, lean: -2 }] }
     ] });
 
-  /* 24 Leo pointing at the TV */
-  T.push({ id: 'pointing-at-tv', title: 'That is us on the TV', name: 'Leonardo DiCaprio Pointing at the TV', bg: null, blanks: [], panels: [one({
-    wall: 'classroomwall', floor: 'wood', floorY: 0.72,
-    props: [P('tv', 0.8, 0.84, 0.7, 'middle', false), P('bench', 0.34, 0.9, 0.85, 'back', false)],
-    cast: [{ k: 'dibs', x: -0.5, z: 0.8, eyes: 'wide', emote: 'exclaim', ems: 0.55, mouth: 0.6, head: 8, look: 1, px: 0.8, wb: 95 }] })] });
+  /* 24 Buff and tiny */
+  T.push({ id: 'buff-and-tiny', title: 'Big strong Dibs, tiny Dibs', name: 'Buff Doge vs Cheems', bg: CREAM,
+    blanks: [[24, 24, 1032, 130], [24, 906, 1032, 150]],
+    panels: [
+      { r: [24, 170, 508, 720], wall: 'paper-action', floor: 'none', props: [], cast: [{ k: 'dibs', x: 0, z: 1.75, eyes: 'squint', mouth: 0.15, head: -6, wa: 150, wb: 150, lean: 0 }] },
+      { r: [548, 170, 508, 720], wall: 'paper-social', floor: 'none', props: [], cast: [{ k: 'dibs', x: 0, z: 0.7, eyes: 'sad', emote: 'tears', ems: 0.8, head: 10, wa: -5, wb: -5 }] }
+    ] });
 
   /* 25 Draw 25 */
   T.push({ id: 'draw-25', title: 'Pick one card or draw 25', name: 'Uno Draw 25', bg: null, blanks: [], panels: [one({
