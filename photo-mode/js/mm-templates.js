@@ -91,8 +91,8 @@
   /* 8 Change My Mind */
   T.push({ id: 'change-my-mind', title: 'Change my mind', name: 'Change My Mind', bg: null, blanks: [], panels: [one({
     wall: 'chi-twoflat', floor: 'sidewalk', floorY: 0.78,
-    props: [P('signtable', 0.5, 0.84, 0.5, 'middle', false), P('mug', 0.64, 0.745, 0.28, 'front', false)],
-    cast: [{ k: 'dibs', x: 0, z: 0.84, eyes: 'happy', head: -4, mouth: 0.1 }] })] });
+    props: [P('signtable', 0.66, 0.86, 0.5, 'middle', false), P('mug', 0.8, 0.765, 0.28, 'front', false)],
+    cast: [{ k: 'dibs', x: -0.42, z: 0.98, face: 1, eyes: 'happy', head: -6, look: 1, mouth: 0.15, wb: 40, lean: 2 }] })] });
 
   /* 9 Surprised face */
   T.push({ id: 'surprised-face', title: 'Surprised pigeon', name: 'Surprised Pikachu', bg: null, blanks: [], panels: [one({
