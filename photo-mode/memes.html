@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DIBS Memes</title>
+<meta name="description" content="Meme templates starring Dibs and friends as paper cardboard puppets, with room left for your caption. Works offline.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fbf6ea">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="manifest" href="memes.webmanifest">
+<link rel="icon" href="../img/icons/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/stickers.css">
+<link rel="stylesheet" href="css/memes.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>DIBS Memes</h1>
+    <nav class="links" aria-label="Other tools">
+      <a class="btn" href="index.html">Photo mode</a>
+      <a class="btn" href="movie.html">Movie maker</a>
+      <a class="btn" href="stickers.html">Stickers</a>
+      <a class="btn" href="puppet.html">Puppets</a>
+    </nav>
+  </header>
+  <div class="layout">
+    <section class="left" aria-label="Preview">
+      <div class="stagewrap">
+        <div id="stage" class="stage"><canvas id="pv" width="1080" height="1080" aria-label="Meme preview"></canvas></div>
+        <div class="stagebar">
+          <button type="button" class="btn primary" id="saveBtn">Save PNG</button>
+          <button type="button" class="btn" id="zipBtn">Save all as zip</button>
+          <button type="button" class="btn" id="resetBtn">Reset</button>
+        </div>
+        <p id="msg" class="msg" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+    <section class="right">
+      <div id="panel" class="panel" role="region" aria-label="Tweaks"></div>
+      <h2 class="pickh">Pick a meme</h2>
+      <div id="grid" class="mgrid" role="listbox" aria-label="Meme templates"></div>
+    </section>
+  </div>
+</div>
+<noscript><p style="padding:24px">DIBS Memes needs JavaScript.</p></noscript>
+<script src="vendor/three.min.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/craft.js"></script>
+<script src="js/puppets.js"></script>
+<script src="../js/board-data.js"></script>
+<script src="js/sk-render.js"></script>
+<script src="js/pp-mouth.js"></script>
+<script src="js/sk-backdrops.js"></script>
+<script src="js/pp-chicago.js"></script>
+<script src="js/sk-anim.js"></script>
+<script src="js/sk-zip.js"></script>
+<script src="js/pp-rig.js"></script>
+<script src="js/pp-props.js"></script>
+<script src="js/pp-set.js"></script>
+<script src="js/mm-art.js"></script>
+<script src="js/mm-templates.js"></script>
+<script src="js/mm-ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+/* DIBS Memes: on top of stickers.css. Same cut-paper look: ink outlines, hard offset shadows, flat color, pressed-in tiles. No blur, no glow. */
+.app{max-width:1180px}
+.stagewrap{position:static;padding-bottom:4px}
+.stage{width:100%;max-width:640px;aspect-ratio:1/1;background:var(--tray)}
+#pv{width:100%;height:100%}
+.stagebar{justify-content:flex-start}
+.pickh{margin-top:18px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px}
+.mthumb{display:flex;flex-direction:column;gap:4px;align-items:stretch;padding:4px;background:var(--paper);border:2px solid var(--ink);border-radius:10px;box-shadow:3px 3px 0 var(--ink);cursor:pointer;font:700 11px Lexend,system-ui,sans-serif;color:var(--ink);text-align:center;line-height:1.2;min-height:44px;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.mthumb canvas{display:block;width:100%;height:auto;aspect-ratio:1/1;border:1px solid var(--ink);background:var(--tray)}
+.mthumb span{display:block;padding:0 2px 2px}
+.mthumb[aria-pressed="true"]{transform:translate(3px,3px);box-shadow:none;border-width:3px;background:var(--people)}
+.who{border-top:2px solid var(--edge);margin-top:12px;padding-top:2px}
+.who h3{margin-top:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.panel{margin-bottom:8px}
+@media (min-width:900px){
+  .layout{grid-template-columns:minmax(0,640px) minmax(0,1fr)}
+  .stagewrap{position:sticky;top:8px}
+}

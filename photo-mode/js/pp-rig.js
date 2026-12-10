@@ -30,16 +30,16 @@
 
   /* ---------- looks (the cardboard pieces of each character), loaded once ---------- */
   var looks = {};
-  PP.lookKey = function (kind, color) { return kind + ':' + (color || 0); };
+  PP.lookKey = function (kind, color, extra) { return kind + ':' + (color || 0) + (extra ? '|' + extra : ''); };
   PP.loadLooks = function (list) {
     var jobs = [SK.preloadEmotes(PP.EMOTES)];
     list.forEach(function (s) {
-      var key = PP.lookKey(s.kind, s.color);
-      if (!looks[key]) jobs.push(SK.loadLook({ kind: s.kind, color: s.color || 0 }).then(function (l) { looks[key] = l; }));
+      var key = PP.lookKey(s.kind, s.color, s.lx);
+      if (!looks[key]) jobs.push(SK.loadLook(s.sel ? { kind: s.kind, color: s.color || 0, hat: s.sel.hat, neck: s.sel.neck, hold: s.sel.hold, pointer: s.sel.pointer } : { kind: s.kind, color: s.color || 0 }).then(function (l) { looks[key] = l; }));
     });
     return Promise.all(jobs);
   };
-  PP.look = function (kind, color) { return looks[PP.lookKey(kind, color)] || null; };
+  PP.look = function (kind, color, extra) { return looks[PP.lookKey(kind, color, extra)] || null; };
 
   /* ---------- the scene of one puppet, from its numbers ---------- */
   var EYE_FROM_EMOTE = { heart: 'hearts', steam: 'squint', laugh: 'happy', question: 'up', tears: 'sad' };
@@ -100,7 +100,7 @@
   };
   /* one puppet as a die-cut cardboard layer. Returns { cv, x, y } for drawImage. The canvas belongs to the pool and is only good until the next call of the same size. */
   PP.puppetLayer = function (W, H, slot, tsec, clip) {
-    var look = PP.look(slot.kind, slot.color); if (!look) return null;
+    var look = PP.look(slot.kind, slot.color, slot.lx); if (!look) return null;   // slot.lx: optional key of a look with a costume (the Memes page)
     var pl = PP.place(W, H, slot.ps), u = pl.u, Lw = Math.ceil(156 * u), Lh = Math.ceil(172 * u), sc = PP.sceneOf(look, slot.ps, tsec);
     var gx = Math.round(pl.cx - Lw / 2), gy = Math.round(pl.by - (Lh - 18 * u)), ox = 0, oy = 0, cw = Lw, ch = Lh, pads = SK.padsFor(Math.min(W, H), STYLE);
     if (clip) {   // only the part of the puppet that lands in the crop (and a margin for the die-cut): a close shot is much cheaper to draw
@@ -109,6 +109,7 @@
       if (x1 <= x0 || y1 <= y0) return null;
       ox = x0; oy = y0; cw = x1 - x0; ch = y1 - y0;
     }
+    if (slot.mod) slot.mod(sc.sc, { gx: gx, gy: gy, ox: ox, oy: oy, u: u, mir: sc.mir });   // optional per slot hook (the Memes page: eye presets, emotes, a pointer)
     var comp = SK.workCanvas('ppcomp' + cw + 'x' + ch, cw, ch), c = comp.getContext('2d');
     if (sc.mir < 0) c.setTransform(-1, 0, 0, 1, Lw - ox, -oy); else c.setTransform(1, 0, 0, 1, -ox, -oy);
     SK.drawChar(c, look, sc.sc, { cx: Lw / 2, by: Lh - 18 * u, u: u }, { brads: true });

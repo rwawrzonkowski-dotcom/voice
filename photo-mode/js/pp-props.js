@@ -179,6 +179,8 @@
   var byId = {}, svgCache = {};
   PP.PROPS.forEach(function (p) { p.base = p.base || p.h - M; byId[p.id] = p; });
   PP.PROP_GROUPS = [['classroom', 'Classroom'], ['chicago', 'Chicago'], ['pics', 'Your pictures']];
+  /* add more props to the catalog from another file (the Memes page does this). def = { id, group, name, wall, layer, w, h, base, svg }. */
+  PP.addProp = function (def) { if (byId[def.id]) return byId[def.id]; def.base = def.base || def.h - M; PP.PROPS.push(def); byId[def.id] = def; return def; };
   PP.propSvg = function (def) {
     if (def.pic) return def.svg();
     if (!svgCache[def.id]) svgCache[def.id] = def.svg();
