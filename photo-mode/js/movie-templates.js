@@ -6,7 +6,7 @@
   'use strict';
   var DP = window.DP, MM = DP.movie;
 
-  var CAST = [['dibs', 'Dibs'], ['wacker', 'Wacker'], ['chance', 'Chance'], ['hiram', 'Hiram'], ['ivy', 'Ivy'], ['monty', 'Monty'], ['sue', 'Sue'], ['pigeon', 'Pigeon']];
+  var CAST = [['dibs', 'Dibs'], ['wacker', 'Wacker'], ['chance', 'Chance'], ['hiram', 'Hiram'], ['ivy', 'Ivy'], ['monty', 'Monty'], ['sue', 'Sue'], ['ellester', 'Ellester'], ['pigeon', 'Pigeon']];
   function nameOf(kind) { for (var i = 0; i < CAST.length; i++) if (CAST[i][0] === kind) return CAST[i][1]; return 'Dibs'; }
   /* what was typed or tapped, or the template's own words when the box is empty */
   function val(v, key, def) {

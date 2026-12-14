@@ -241,7 +241,7 @@
   MM.TEMPLATES = T;
   MM.EYES = ['open', 'happy', 'squint', 'wide', 'sad', 'sleepy', 'hearts', 'spiral', 'wink', 'up', 'left', 'right'];
   MM.EMOTE_IDS = ['', 'exclaim', 'question', 'sweat', 'heart', 'steam', 'laugh', 'tears', 'zzz', 'shiver', 'idea', 'note'];
-  MM.CHARS = [['dibs', 'Dibs'], ['pigeon', 'Pigeon'], ['wacker', 'Wacker'], ['chance', 'Chance'], ['hiram', 'Hiram'], ['ivy', 'Ivy'], ['monty', 'Monty'], ['sue', 'Sue']];
+  MM.CHARS = [['dibs', 'Dibs'], ['pigeon', 'Pigeon'], ['wacker', 'Wacker'], ['chance', 'Chance'], ['hiram', 'Hiram'], ['ivy', 'Ivy'], ['monty', 'Monty'], ['sue', 'Sue'], ['ellester', 'Ellester']];
   MM.WALL_IDS = ['classroomwall', 'classroom', 'skyline', 'lline', 'chi-beach', 'chi-pier', 'chi-river', 'chi-fountain', 'chi-twoflat', 'brick', 'sky', 'paper-people', 'paper-action', 'paper-describing', 'paper-question', 'paper-social', 'paper-category', 'paper-cream'];
 
   /* ---------- from data to a drawn picture ---------- */

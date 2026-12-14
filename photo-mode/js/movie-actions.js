@@ -659,10 +659,10 @@
   MM.lastPath = null;     // the newest path drawn, relative to where its character stood (the script word "walk" uses it)
 
   /* ---------- the typed script ---------- */
-  var NAMES = { dibs: 'dibs', wacker: 'wacker', chance: 'chance', hiram: 'hiram', ivy: 'ivy', monty: 'monty', sue: 'sue', pigeon: 'pigeon' };
+  var NAMES = { dibs: 'dibs', wacker: 'wacker', chance: 'chance', hiram: 'hiram', ivy: 'ivy', monty: 'monty', sue: 'sue', ellester: 'ellester', pigeon: 'pigeon' };
   var POSE_WORDS = ['stand', 'shrug', 'proud', 'peek', 'point'];
   var EMOTE_WORDS = { heart: 'heart', hearts: 'hearts', love: 'heart', exclaim: 'exclaim', exclamation: 'exclaim', surprise: 'exclaim', question: 'question', confused: 'question', music: 'note', note: 'note', sweat: 'sweat', nervous: 'sweat', zzz: 'zzz', sleepy: 'zzz', sleep: 'zzz', steam: 'steam', angry: 'steam', idea: 'idea', laugh: 'laugh', laughing: 'laugh', tears: 'tears', cry: 'tears', crying: 'tears', shiver: 'shiver', shivering: 'shiver', cold: 'shiver' };
-  var COSTUME_WORDS = { 'blue cap': 'cap-blue', 'cap blue': 'cap-blue', 'black cap': 'cap-black', 'cap black': 'cap-black', cap: 'cap-blue', horns: 'horns', scarf: 'scarf', stick: 'stick', football: 'football', ball: 'football' };
+  var COSTUME_WORDS = { 'blue cap': 'cap-blue', 'cap blue': 'cap-blue', 'black cap': 'cap-black', 'cap black': 'cap-black', cap: 'cap-blue', horns: 'horns', scarf: 'scarf', stick: 'stick', football: 'football', ball: 'football', glasses: 'glasses', 'santa hat': 'santa', santa: 'santa', antlers: 'antlers', beanie: 'beanie', sweater: 'sweater', mitten: 'mitten', mittens: 'mitten' };
   var VOCAB = POSE_WORDS.concat(Object.keys(EMOTE_WORDS), ['wave', 'hop', 'walk', 'wait', 'enter', 'exit']);
   function lev(a, b) {
     var m = a.length, n = b.length, d = [], i, j;

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<!-- Square glasses: big, thin, rose-gold see-through frames. Worn in the head spot: the point (50, 30) sits on the head anchor. -->
+<g stroke-linejoin="round" stroke-linecap="round">
+<rect x="23" y="36" width="22" height="22" rx="6" fill="#ffffff" fill-opacity=".18" stroke="#7a5a52" stroke-width="4"/>
+<rect x="55" y="36" width="22" height="22" rx="6" fill="#ffffff" fill-opacity=".18" stroke="#7a5a52" stroke-width="4"/>
+<rect x="23" y="36" width="22" height="22" rx="6" fill="none" stroke="#f3c9b3" stroke-width="1.8"/>
+<rect x="55" y="36" width="22" height="22" rx="6" fill="none" stroke="#f3c9b3" stroke-width="1.8"/>
+<path d="M45 41Q50 37 55 41" fill="none" stroke="#7a5a52" stroke-width="3.6"/><path d="M45 41Q50 37 55 41" fill="none" stroke="#f3c9b3" stroke-width="1.4"/>
+<path d="M27 41l6-1.6M59 41l6-1.6" stroke="#ffffff" stroke-width="2" opacity=".9"/>
+</g></svg>

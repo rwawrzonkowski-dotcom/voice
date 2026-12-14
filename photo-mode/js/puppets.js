@@ -425,14 +425,24 @@
       headTop: [36, 10], feetY: 93, brads: [[40, 58], [50, 50]],
       anchors: { handL: { part: 'wingA', x: 29, y: 63 }, handR: { part: 'body', x: 62, y: 62 }, head: { part: 'head', x: 37, y: 16, w: 34 }, neck: { part: 'body', x: 54, y: 47, w: 22 }, feet: { part: 'legs', x: 50, y: 92 } },
       split: { tail: [0, 1, 2], legs: range(3, 8), body: [9, 10, 11, 12], wingA: [13, 14], head: range(15, 23) }
+    },
+    /* Ellester (Dec 13, 2026): five squirrels in one yellow ball gown. The sleeves (each with a squirrel) are the two wings;
+       "legs" is the feet and the squirrel peeking under the hem. */
+    ellester: {
+      name: 'Ellester', size: 1.7, base: 97, parts: ['tail', 'body', 'legs', 'wingA', 'wingB', 'head'],
+      pivots: { tail: [66, 62], body: [50, 92], legs: [50, 92], wingA: [36, 48], wingB: [64, 48], head: [50, 42] },
+      wings: 2, wingSign: { A: -1, B: 1 }, side: false, colors: DP.GENERIC_COLORS, main: '#c7773d',
+      headTop: [50, 6], feetY: 97, brads: [[36, 48], [64, 48], [50, 42]],
+      anchors: { handL: { part: 'wingA', x: 22, y: 70 }, handR: { part: 'wingB', x: 78, y: 70 }, head: { part: 'head', x: 50, y: 14, w: 30 }, neck: { part: 'body', x: 50, y: 44, w: 24 }, feet: { part: 'legs', x: 50, y: 97 } },
+      split: { tail: [0, 1], legs: [2, 3, 21, 22, 23, 41, 42, 43], body: [4, 5, 6, 7, 8, 9, 10, 39, 40], wingA: [11, 13, 15, 17, 19, 35, 36], wingB: [12, 14, 16, 18, 20, 37, 38], head: range(24, 34) }
     }
   };
-  ['chance', 'hiram', 'ivy', 'monty', 'sue'].forEach(function (k) {
+  ['chance', 'hiram', 'ivy', 'monty', 'sue', 'ellester'].forEach(function (k) {
     var d = PUPPETS[k]; d.svg = CR[k];
     d.make = critterMaker(k, CR[k], d.split, d.main);
   });
   DP.PUPPETS = PUPPETS;
-  DP.PUPPET_LIST = ['dibs', 'pigeon', 'chance', 'hiram', 'ivy', 'monty', 'sue', 'wacker'];
+  DP.PUPPET_LIST = ['dibs', 'pigeon', 'chance', 'hiram', 'ivy', 'monty', 'sue', 'ellester', 'wacker'];
   DP.isPuppet = function (k) { return !!PUPPETS[k]; };
   /* one drawing of the whole character, for thumbnails */
   DP.charSvg = function (kind, colorIdx) {

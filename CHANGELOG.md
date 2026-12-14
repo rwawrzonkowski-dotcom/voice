@@ -2,6 +2,13 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-13: Ellester and holiday extras in photo mode
+
+- New character Ellester™ (five squirrels in one yellow ball gown, from V.O.I.C.E. 3.9) in every photo mode tool: photo mode, Puppet Studio, Stickers, movies and memes, with the body colors. Her two sleeves (each with a squirrel) pose like wings; the feet and the squirrel peeking under the hem are the legs. All rights reserved.
+- New costumes, the same as the app's Extras: Square glasses, Santa hat, Reindeer antlers and Beanie (head; the glasses use the head spot, so they replace a hat), Holiday sweater (neck) and Mitten (holding). Script words: glasses, santa hat, antlers, beanie, sweater, mitten.
+- Stickers: Mitten added to Holding.
+- `art/characters/ellester.svg`, `art/costumes/{glasses,santa,antlers,beanie,sweater,mitten}.svg`; `js/assets.js` rebuilt. Cache bumped to v24.
+
 ## 2026-12-08: Puppet Studio shows and storyboard, Stickers Segments
 
 - Puppet Studio has a Show tab (`js/pp-show.js`, `js/pp-showui.js`). A show is scenes and shots; each shot has its own set, one or two puppets, a Wide, Medium or Close framing, a script line and a note. Add, move up or down (or drag), duplicate and delete shots; select one to load it on the stage. The script shows large above the stage while you record that shot and is never in the video. Keep several takes per shot and star the best. Storyboard sheet as a PNG, a print view and a printable HTML page. Export show makes a zip with `01-01-name.mp4` clips of the starred takes (30 fps, 1080 by 1920 or 1920 by 1080 of the framing), the storyboard picture and `shot-list.txt` (how to import in order into iMovie and CapCut). Show window is a clean full screen stage for Zoom or Meet, left with Esc or by holding View. Shows are kept by name in this browser and as `.dibsshow` files.

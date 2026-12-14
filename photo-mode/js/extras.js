@@ -45,7 +45,14 @@
     { id: 'horns', name: 'Horns', slot: 'head', ref: [50, 58], refW: 74 },
     { id: 'scarf', name: 'Scarf', slot: 'neck', ref: [50, 52], refW: 76 },
     { id: 'stick', name: 'Stick', slot: 'hand', ref: [58, 34], hand: 0.95 },
-    { id: 'football', name: 'Football', slot: 'hand', ref: [50, 50], hand: 0.42 }
+    { id: 'football', name: 'Football', slot: 'hand', ref: [50, 50], hand: 0.42 },
+    /* Dec 13, 2026: the app's Extras. The glasses use the head spot (the point above the lenses sits on it), so they replace a hat. */
+    { id: 'glasses', name: 'Square glasses', slot: 'head', ref: [50, 30], refW: 60 },
+    { id: 'santa', name: 'Santa hat', slot: 'head', ref: [50, 62], refW: 50 },
+    { id: 'antlers', name: 'Reindeer antlers', slot: 'head', ref: [50, 64], refW: 52 },
+    { id: 'beanie', name: 'Beanie', slot: 'head', ref: [50, 62], refW: 52 },
+    { id: 'sweater', name: 'Holiday sweater', slot: 'neck', ref: [50, 32], refW: 70 },
+    { id: 'mitten', name: 'Mitten', slot: 'hand', ref: [50, 50], hand: 0.3 }
   ];
   DP.costumeInfo = function (id) { for (var i = 0; i < DP.COSTUMES.length; i++) if (DP.COSTUMES[i].id === id) return DP.COSTUMES[i]; return null; };
 

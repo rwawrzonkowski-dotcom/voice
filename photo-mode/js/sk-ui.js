@@ -326,7 +326,7 @@
     if (act === 'citoday') { var keep = S.ci.part, nm = S.ci.name; S.ci = SK.ciDefaults(new Date()); S.ci.part = keep; S.ci.name = nm; ciChanged(); return true; }
     return false;
   }
-  var HOLD_COSTUMES = ['stick', 'football'];
+  var HOLD_COSTUMES = ['stick', 'football', 'mitten'];
   function panelHtml(p) {
     var def = DP.PUPPETS[S.kind], m = S.mode, h = '';
     if (p === 'who') {

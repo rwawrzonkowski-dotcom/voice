@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<!-- Winter: a red mitten with a white cuff. Held in the hand spot: its middle (50, 50) sits on the hand. -->
+<g transform="translate(50 50) scale(4)" stroke="#3d3a4f" stroke-linejoin="round" stroke-linecap="round">
+<path d="M-4.6 3Q-6.4 -3 -3 -6.6Q1.4 -8.6 3.4 -4.2L5.2 -6Q8.4 -5 6.6 -0.6Q6.4 2.6 4.6 3Z" fill="#d6283b" stroke-width=".75"/>
+<rect x="-5.2" y="2.4" width="10.4" height="3.8" rx="1.4" fill="#ffffff" stroke-width=".7"/></g></svg>

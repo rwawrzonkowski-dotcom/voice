@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<!-- Holiday sweater: red knit with a white zigzag and snowflake band. Worn in the neck spot: the middle of the collar (50, 30) sits on the neck anchor. -->
+<defs><clipPath id="sweater-clip"><path d="M32 30Q50 40 68 30Q84 34 86 50Q86 64 76 67L24 67Q14 64 14 50Q16 34 32 30Z"/></clipPath></defs>
+<path d="M32 30Q50 40 68 30Q84 34 86 50Q86 64 76 67L24 67Q14 64 14 50Q16 34 32 30Z" fill="#c8323c"/>
+<g clip-path="url(#sweater-clip)"><path d="M0 49 L3 45.4 L6 49 L9 45.4 L12 49 L15 45.4 L18 49 L21 45.4 L24 49 L27 45.4 L30 49 L33 45.4 L36 49 L39 45.4 L42 49 L45 45.4 L48 49 L51 45.4 L54 49 L57 45.4 L60 49 L63 45.4 L66 49 L69 45.4 L72 49 L75 45.4 L78 49 L81 45.4 L84 49 L87 45.4 L90 49 L93 45.4 L96 49 L99 45.4 L102 49" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linejoin="round"/>
+<path d="M0 54H100M0 43H100" stroke="#2f8f6b" stroke-width="2"/><g fill="#ffffff"><circle cx="4" cy="40" r="1.6"/><circle cx="8" cy="58" r="1.6"/><circle cx="12" cy="40" r="1.6"/><circle cx="16" cy="58" r="1.6"/><circle cx="20" cy="40" r="1.6"/><circle cx="24" cy="58" r="1.6"/><circle cx="28" cy="40" r="1.6"/><circle cx="32" cy="58" r="1.6"/><circle cx="36" cy="40" r="1.6"/><circle cx="40" cy="58" r="1.6"/><circle cx="44" cy="40" r="1.6"/><circle cx="48" cy="58" r="1.6"/><circle cx="52" cy="40" r="1.6"/><circle cx="56" cy="58" r="1.6"/><circle cx="60" cy="40" r="1.6"/><circle cx="64" cy="58" r="1.6"/><circle cx="68" cy="40" r="1.6"/><circle cx="72" cy="58" r="1.6"/><circle cx="76" cy="40" r="1.6"/><circle cx="80" cy="58" r="1.6"/><circle cx="84" cy="40" r="1.6"/><circle cx="88" cy="58" r="1.6"/><circle cx="92" cy="40" r="1.6"/><circle cx="96" cy="58" r="1.6"/></g>
+<path d="M14 62H86" stroke="#9e1f2b" stroke-width="5" stroke-dasharray="1.6 2.4"/></g>
+<path d="M32 30Q50 40 68 30Q84 34 86 50Q86 64 76 67L24 67Q14 64 14 50Q16 34 32 30Z" fill="none" stroke="#3d3a4f" stroke-width="3" stroke-linejoin="round"/>
+<path d="M32 30Q50 40 68 30Q66 36 50 38Q34 36 32 30Z" fill="#9e1f2b" stroke="#3d3a4f" stroke-width="2.4" stroke-linejoin="round"/>
+</svg>
