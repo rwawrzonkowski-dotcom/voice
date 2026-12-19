@@ -1,0 +1,143 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Episode engine core test</title>
+<!-- A test page for the Episode Engine core (phase 1): the Engine B scripts and the new ep-*.js files, no UI. Open it from a web server (WebCodecs needs a secure context),
+     or run: node photo-mode/tools/run-ep-core-test.js. window.epTest.run(opts) bakes a script, exports it as MP4 and checks a PSD round trip. -->
+<body>
+<pre id="log">loading...</pre>
+<script src="../vendor/three.min.js"></script>
+<script src="../js/assets.js"></script>
+<script src="../js/extras.js"></script>
+<script src="../js/craft.js"></script>
+<script src="../js/puppets.js"></script>
+<script src="../../js/board-data.js"></script>
+<script src="../js/sk-render.js"></script>
+<script src="../js/pp-mouth.js"></script>
+<script src="../js/sk-backdrops.js"></script>
+<script src="../js/pp-chicago.js"></script>
+<script src="../js/sk-anim.js"></script>
+<script src="../js/sk-zip.js"></script>
+<script src="../js/sk-mp4.js"></script>
+<script src="../js/pp-rig.js"></script>
+<script src="../js/pp-props.js"></script>
+<script src="../js/pp-set.js"></script>
+<script src="../js/pp-export.js"></script>
+<script src="../js/ep-psd.js"></script>
+<script src="../js/ep-script.js"></script>
+<script src="../js/ep-export.js"></script>
+<script>
+(function () {
+  'use strict';
+  var logEl = document.getElementById('log');
+  function log(s) { logEl.textContent += '\n' + s; }
+  var SCRIPT = [
+    'Camera: wide',
+    'Dibs enters from left',
+    'Wacker enters from right',
+    'Dibs: Hi Wacker! Welcome to the show.',
+    'Wacker: Thanks Dibs. I brought a snack.',
+    'Camera: close on Dibs',
+    'Dibs: Is it a hot dog?',
+    'Camera: medium',
+    'Wacker feels laugh',
+    'Dibs walks to Wacker',
+    'Dibs & Wacker: Let us go!',
+    'Caption: Chicago, a good day',
+    'Wacker waves',
+    'Dibs exits left',
+    'Wacker exits right'
+  ].join('\n');
+  function post(name, blob) { return fetch('/__save/' + name, { method: 'POST', body: blob }).then(function (r) { return r.text(); }); }
+  function toneWindow(startSec, secs) {
+    var OAC = window.OfflineAudioContext, len = Math.round(secs * 44100), oc = new OAC(2, len, 44100), o = oc.createOscillator(), g = oc.createGain();
+    o.frequency.value = 330; g.gain.value = 0.15; o.connect(g); g.connect(oc.destination); o.start(0);
+    return oc.startRendering();
+  }
+  /* a stand-in AudioEncoder for browsers that cannot encode AAC (headless Chromium): one 40 byte packet per 1024 samples. It lets the audio window and chunk table
+     code run; the packets are not real sound, so only the file structure (not the decoded audio) can be checked. */
+  function installFakeAac() {
+    window.AudioData = window.AudioData || function () {};
+    function Fake(init) { this.o = init.output; this.fed = 0; this.encodeQueueSize = 0; this.sent = false; }
+    Fake.isConfigSupported = function () { return Promise.resolve({ supported: true }); };
+    Fake.prototype.configure = function () {};
+    Fake.prototype.encode = function (ad) {
+      this.fed += ad.numberOfFrames;
+      while (this.fed >= 1024) {
+        this.fed -= 1024;
+        var meta = this.sent ? {} : { decoderConfig: { description: new Uint8Array([0x12, 0x10]).buffer } }; this.sent = true;
+        this.o({ byteLength: 40, type: 'key', timestamp: 0, copyTo: function (d) { d.fill(7); } }, meta);
+      }
+    };
+    Fake.prototype.flush = function () { return Promise.resolve(); };
+    Fake.prototype.close = function () {};
+    window.AudioEncoder = Fake;
+    window.AudioData = function (o) { this.numberOfFrames = o.numberOfFrames; };
+    window.AudioData.prototype.close = function () {};
+  }
+  function boxes(buf) {
+    var dv = new DataView(buf), p = 0, out = [];
+    while (p + 8 <= buf.byteLength) {
+      var size = dv.getUint32(p), type = String.fromCharCode(dv.getUint8(p + 4), dv.getUint8(p + 5), dv.getUint8(p + 6), dv.getUint8(p + 7)), hdr = 8;
+      if (size === 1) { size = dv.getUint32(p + 8) * 4294967296 + dv.getUint32(p + 12); hdr = 16; }
+      out.push({ type: type, at: p, size: size }); p += size;
+    }
+    return out;
+  }
+  window.epTest = { run: function (o) {
+    o = o || {};
+    var W = o.width || 1080, H = o.height || 1920, out = { env: {} }, t0 = Date.now();
+    out.env.video = typeof VideoEncoder; out.env.audio = typeof AudioEncoder; out.env.ds = typeof DecompressionStream;
+    if (o.fakeAac) { installFakeAac(); out.windows = []; }
+    var set = PP.STARTERS[0].build(), parsed = EP.script.parse(SCRIPT, ['dibs', 'wacker']);
+    out.warnings = parsed.warnings;
+    var baked = EP.script.bake(parsed, { aspect: W > H ? '16:9' : '9:16' });
+    out.frames = baked.n; out.seconds = baked.duration; out.speech = baked.speech.length; out.captions = baked.captions;
+    log('baked ' + baked.n + ' frames, ' + baked.duration.toFixed(1) + ' s');
+    var kinds = parsed.cast;
+    return Promise.all([PP.loadLooks(kinds), PP.ready(set)]).then(function () {
+      var fr = 0, last = 0, mx = 0;
+      return EP.exportMp4({
+        width: W, height: H, frames: baked.n,
+        draw: function (i, ctx) { var f = EP.script.frameOf(baked, i); PP.drawFrame(ctx, W, H, f, null, { set: set, framing: f.framing }); },
+        audioWindow: o.silent ? null : function (a, b) { if (out.windows) out.windows.push([a, b]); return toneWindow(a, b); },
+        onProgress: function (p, eta) { if (p - last > 0.1) { last = p; log('progress ' + Math.round(p * 100) + '%, eta ' + (eta == null ? '?' : Math.round(eta)) + ' s'); } if (eta != null) mx = eta; }
+      });
+    }).then(function (r) {
+      out.mp4 = { bytes: r.bytes, codec: r.codec, audio: r.audio, voice: r.voice, notes: r.notes, ms: Date.now() - t0, co64: r.co64 };
+      return r.blob.arrayBuffer().then(function (ab) { out.mp4.boxes = boxes(ab).map(function (b) { return b.type + ':' + b.size; }); return post(o.name || 'ep-test.mp4', r.blob); });
+    }).then(function () {
+      /* PSD of frame 160 (both on stage), written, read back and compared with the drawn frame */
+      var fi = Math.round((baked.speech[1].start + 0.6) * 30), f = EP.script.frameOf(baked, fi);
+      return EP.psd.frameDoc({ set: set, frame: f, w: W, h: H }).then(function (doc) {
+        out.psd = { layers: doc.layers.map(function (l) { return l.name + (l.group ? '[' + l.children.map(function (c) { return c.name; }).join('+') + ']' : ''); }) };
+        var blob = EP.psd.write(doc); out.psd.bytes = blob.size;
+        return post('ep-frame.psd', blob).then(function () { return blob.arrayBuffer(); }).then(function (ab) { return EP.psd.read(ab); }).then(function (back) {
+          out.psd.back = { w: back.width, h: back.height, warnings: back.warnings, layers: back.layers.map(function (l) { var c = EP.psd.classify(l.name); return l.name + (l.group ? '[' + l.children.map(function (k) { return k.name + ':' + EP.psd.classify(k.name).use; }).join('+') + ']' : '') + ':' + c.use + (l.image ? ' ' + l.image.width + 'x' + l.image.height + '@' + l.left + ',' + l.top : ''); }) };
+          /* the layers put together against the frame drawn directly */
+          var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+          PP.fast = false; PP.drawFrame(cv.getContext('2d'), W, H, f, null, { set: set }); PP.fast = true;
+          var direct = cv.getContext('2d').getImageData(0, 0, W, H).data, flat = EP.psd.flatten(back).data, i, sum = 0, cnt = 0, bad = 0;
+          for (i = 0; i < direct.length; i += 4 * 7) { var d = Math.abs(direct[i] - flat[i]) + Math.abs(direct[i + 1] - flat[i + 1]) + Math.abs(direct[i + 2] - flat[i + 2]); sum += d; cnt++; if (d > 30) bad++; }
+          out.psd.meanDiff = sum / cnt / 3; out.psd.badSamples = bad; out.psd.samples = cnt;
+          var comp = back.composite; out.psd.hasComposite = !!comp && comp.width === W;
+          /* storyboard and set kit */
+          var sb = EP.psd.storyboardDoc(cv, 'Dibs hops over to Wacker.\nClose on Dibs for the hot dog joke.', W, H), kit = EP.psd.setKitDoc(W, H);
+          out.psd.storyboard = sb.layers.map(function (l) { return l.name; }); out.psd.kit = kit.layers.map(function (l) { return l.name; });
+          return Promise.all([post('ep-storyboard.psd', EP.psd.write(sb)), post('ep-setkit.psd', EP.psd.write(kit))]);
+        });
+      });
+    }).then(function () {
+      var wins = [];
+      return EP.exportWav({ secs: 45.5, audioWindow: function (a, b) { wins.push([a, b]); return toneWindow(a, b); } }).then(function (blob) {
+        return blob.slice(0, 44).arrayBuffer().then(function (hd) {
+          var dv = new DataView(hd);
+          out.wav = { bytes: blob.size, expected: 44 + Math.round(45.5 * 44100) * 4, riff: String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3)), windows: wins.length };
+          return post('ep-test.wav', blob);
+        });
+      });
+    }).then(function () { return out; });
+  } };
+  log('ready');
+  window.epReady = true;
+})();
+</script>

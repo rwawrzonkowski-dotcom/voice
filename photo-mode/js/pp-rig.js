@@ -93,10 +93,11 @@
   /* depth: z (0.8 far .. 1.1 near) puts the feet at a height on the floor, and a prop's base y says the same thing the other way round, so puppets and props sort and scale alike */
   PP.depthY = function (z) { return 0.86 + (z - 1) * 0.3; };
   PP.zOfY = function (y) { return 1 + (y - 0.86) / 0.3; };
+  /* x is -1..1 on stage; the script engine (ep-script.js) uses values past that, up to 6, to stand a puppet off stage */
   PP.place = function (W, H, ps) {
     var u = PP.unitFor(W, H) * ps.z, half = 50 * u;
     var range = Math.max(0, W / 2 - half * 0.9);
-    return { u: u, cx: W / 2 + clamp(ps.x, -1, 1) * range, by: H * PP.depthY(ps.z) };
+    return { u: u, cx: W / 2 + clamp(ps.x, -6, 6) * range, by: H * PP.depthY(ps.z) };
   };
   /* one puppet as a die-cut cardboard layer. Returns { cv, x, y } for drawImage. The canvas belongs to the pool and is only good until the next call of the same size. */
   PP.puppetLayer = function (W, H, slot, tsec, clip) {
