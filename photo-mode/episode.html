@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DIBS Episodes</title>
+<meta name="description" content="Make whole cardboard-puppet episodes, 2 to 15 minutes long: scenes and shots, a typed script or a live controller take, voices, music, effects from Procreate Pocket, and one MP4 at the end. Works offline.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fbf6ea">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="icon" href="../img/icons/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/stickers.css">
+<link rel="stylesheet" href="css/puppet.css">
+<link rel="stylesheet" href="css/episode.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>DIBS Episodes</h1>
+    <nav class="links" aria-label="Other tools">
+      <a class="btn" href="index.html">Photo mode</a>
+      <a class="btn" href="puppet.html">Puppet Studio</a>
+      <a class="btn" href="stickers.html">Stickers</a>
+      <a class="btn" href="memes.html">Memes</a>
+    </nav>
+  </header>
+  <div class="layout">
+    <section class="left" aria-label="Stage and timeline">
+      <div class="stagebox">
+        <div id="stage" class="stage checker">
+          <canvas id="pv" aria-label="Episode picture"></canvas>
+          <div id="count" class="count" hidden aria-live="assertive"></div>
+          <div id="recbar" class="recbar" hidden><i class="recdot" aria-hidden="true"></i><span id="recTime">0:00</span></div>
+          <div id="fxhandle" class="fxhandle" hidden></div>
+        </div>
+        <div class="transport" id="transport">
+          <button type="button" class="btn" id="bPrev" aria-label="Back one frame" title="Left arrow">&#9664;|</button>
+          <button type="button" class="btn primary play" id="bPlay" aria-label="Play">Play</button>
+          <button type="button" class="btn" id="bNext" aria-label="Forward one frame" title="Right arrow">|&#9654;</button>
+          <input type="range" id="scrub" class="scrub" min="0" max="1000" value="0" aria-label="Where you are in the episode">
+          <span class="tm" id="tm" aria-live="off">0:00 / 0:00</span>
+        </div>
+        <p id="lenNote" class="lennote" role="status" aria-live="polite"></p>
+      </div>
+      <div class="tlwrap">
+        <div class="tlbar">
+          <b>Timeline</b>
+          <span class="grp"><button type="button" class="btn small" id="zOut" aria-label="Zoom out">&minus;</button><button type="button" class="btn small" id="zFit">Fit</button><button type="button" class="btn small" id="zIn" aria-label="Zoom in">+</button></span>
+          <span class="grp"><button type="button" class="btn small" id="bUndo">Undo</button><button type="button" class="btn small" id="bRedo">Redo</button></span>
+        </div>
+        <div id="tl" class="tl" aria-label="Timeline of shots, voices, music and sound effects"></div>
+      </div>
+      <p id="msg" class="msg" role="status" aria-live="polite"></p>
+    </section>
+    <section class="right">
+      <div id="panelTabs" class="ptabs" role="tablist" aria-label="Episode settings"></div>
+      <div id="panel" class="panel" role="tabpanel"></div>
+    </section>
+  </div>
+</div>
+<p id="toast" class="toast2" role="status" aria-live="polite" hidden></p>
+
+<div id="askModal" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="askTitle">
+    <h2 id="askTitle">Are you sure?</h2>
+    <p id="askText" class="help"></p>
+    <div class="dlgbtns"><button type="button" class="btn primary" id="askYes">Yes</button><button type="button" class="btn" id="askNo">No</button></div>
+  </div>
+</div>
+
+<input type="file" id="fPocket" accept=".psd,image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.apng" multiple hidden>
+<input type="file" id="fAudio" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac" hidden>
+<input type="file" id="fProject" accept=".dibsep,application/zip" hidden>
+<input type="file" id="fShow" accept=".dibsshow,application/zip" hidden>
+<noscript><p style="padding:24px">DIBS Episodes needs JavaScript.</p></noscript>
+<script src="vendor/three.min.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/craft.js"></script>
+<script src="js/puppets.js"></script>
+<script src="../js/board-data.js"></script>
+<script src="js/sk-render.js"></script>
+<script src="js/pp-mouth.js"></script>
+<script src="js/sk-backdrops.js"></script>
+<script src="js/pp-chicago.js"></script>
+<script src="js/sk-anim.js"></script>
+<script src="js/sk-zip.js"></script>
+<script src="js/sk-mp4.js"></script>
+<script src="js/pp-rig.js"></script>
+<script src="js/pp-props.js"></script>
+<script src="js/pp-set.js"></script>
+<script src="js/pp-export.js"></script>
+<script src="js/pp-dance.js"></script>
+<script src="js/pp-show.js"></script>
+<script src="js/ep-psd.js"></script>
+<script src="js/ep-script.js"></script>
+<script src="js/ep-export.js"></script>
+<script src="js/ep-core.js"></script>
+<script src="js/ep-audio.js"></script>
+<script src="js/ep-assets.js"></script>
+<script src="js/ep-run.js"></script>
+<script src="js/ep-live.js"></script>
+<script src="js/ep-out.js"></script>
+<script src="js/ep-timeline.js"></script>
+<script src="js/ep-ui.js"></script>
+<script src="js/ep-ui-ep.js"></script>
+<script src="js/ep-ui-shot.js"></script>
+<script src="js/ep-ui-sound.js"></script>
+<script src="js/ep-ui-pocket.js"></script>
+<script src="js/ep-ui-out.js"></script>
+<script src="js/ep-boot.js"></script>
+</body>
+</html>

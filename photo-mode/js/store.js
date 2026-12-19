@@ -1,4 +1,4 @@
-/* DIBS Photo Mode: saving. IndexedDB holds the autosave, named scenes, the photo roll and (movie maker) movies and saved recipes.
+/* DIBS Photo Mode: saving. IndexedDB holds the autosave, named scenes, the photo roll and the old Movie Maker movies and saved recipes (kept so movie.html can download them).
    If the browser blocks storage (private window), everything keeps working for the session. */
 (function () {
   'use strict';

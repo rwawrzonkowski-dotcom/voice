@@ -93,10 +93,11 @@
   /* depth: z (0.8 far .. 1.1 near) puts the feet at a height on the floor, and a prop's base y says the same thing the other way round, so puppets and props sort and scale alike */
   PP.depthY = function (z) { return 0.86 + (z - 1) * 0.3; };
   PP.zOfY = function (y) { return 1 + (y - 0.86) / 0.3; };
+  /* x is -1..1 on stage; the script engine (ep-script.js) uses values past that, up to 6, to stand a puppet off stage */
   PP.place = function (W, H, ps) {
     var u = PP.unitFor(W, H) * ps.z, half = 50 * u;
     var range = Math.max(0, W / 2 - half * 0.9);
-    return { u: u, cx: W / 2 + clamp(ps.x, -1, 1) * range, by: H * PP.depthY(ps.z) };
+    return { u: u, cx: W / 2 + clamp(ps.x, -6, 6) * range, by: H * PP.depthY(ps.z) };
   };
   /* one puppet as a die-cut cardboard layer. Returns { cv, x, y } for drawImage. The canvas belongs to the pool and is only good until the next call of the same size. */
   PP.puppetLayer = function (W, H, slot, tsec, clip) {
@@ -115,11 +116,11 @@
     SK.drawChar(c, look, sc.sc, { cx: Lw / 2, by: Lh - 18 * u, u: u }, { brads: true });
     c.setTransform(1, 0, 0, 1, 0, 0);
     var out;
-    if (PP.fast && Math.max(W, H) <= 1100) out = fastFinish(comp, cw, ch, pads);   // the live preview: fewer samples, same look
+    if (PP.fast && Math.max(W, H) <= PP.fastMax) out = fastFinish(comp, cw, ch, pads);   // the live preview: fewer samples, same look
     else out = SK.finishLayer(comp, cw, ch, STYLE, pads);
     return { cv: out, x: gx + ox, y: gy + oy };
   };
-
+  PP.fastMax = 1100;                                    // the quick die-cut is used up to this long side (the Episodes page raises it for a "Fast" export)
   PP.fast = true;
   /* the die-cut for a finished composition: the quick one in the live preview, the full one for exports */
   PP.finishLayer = function (comp, Lw, Lh, pads, live) { return live ? fastFinish(comp, Lw, Lh, pads) : SK.finishLayer(comp, Lw, Lh, STYLE, pads); };
@@ -133,6 +134,32 @@
     c.drawImage(mask, 0, 0); c.drawImage(comp, 0, 0);
     return out;
   }
+
+  /* The Episodes page keeps each finished puppet layer while its numbers stay the same, so a puppet that is only swaying a little is cut once, not 30 times a second.
+     PP.layerCache is null (off) everywhere else (Puppet Studio, Stickers, Memes and the "Best" export never use it). Turn it on with PP.layerCache = PP.newLayerCache().
+     While it is on, the numbers are rounded to steps too small to see (half a degree to a degree, a pixel or two of position, an eighth of a mouth) and the breathing
+     moves in 16 steps, so the same look comes round again and again. */
+  var QSTEP = { x: 0.004, z: 0.003, head: 1, look: 0.06, px: 0.08, py: 0.08, lid: 0.08, mouth: 0.125, wa: 1, wb: 1, lean: 1, bend: 1, walk: 0.04, ph: 0.01 };
+  PP.newLayerCache = function (maxBytes) { return { max: maxBytes || 160e6, bytes: 0, map: {}, order: [], hits: 0, misses: 0 }; };
+  PP.layerCache = null;
+  var rawLayer = PP.puppetLayer;
+  PP.puppetLayer = function (W, H, slot, tsec, clip) {
+    var lc = PP.layerCache;
+    if (!lc) return rawLayer(W, H, slot, tsec, clip);
+    var ps = slot.ps, q = Math.round((((tsec / 2.7) % 1) + 1) % 1 * 16) % 16, qs = {}, i, f, st, v, key = slot.kind + ':' + (slot.color || 0) + (slot.lx ? '|' + slot.lx : '') + '|' + W + 'x' + H + '|' + (PP.fast ? 'f' : 'q') + '|' + q + '|' + (clip ? clip.x + ',' + clip.y + ',' + clip.w + ',' + clip.h : '') + '|' + (slot.mod ? 'm' : '');
+    for (i = 0; i < PP.FIELDS.length; i++) { f = PP.FIELDS[i]; v = ps[f]; st = QSTEP[f]; if (st) v = Math.round(v / st) * st; qs[f] = v; key += ',' + (st ? Math.round(v / st) : v); }
+    var hit = lc.map[key];
+    if (hit) { lc.hits++; return hit; }
+    lc.misses++;
+    var L = rawLayer(W, H, { kind: slot.kind, color: slot.color, lx: slot.lx, mod: slot.mod, ps: qs }, q / 16 * 2.7, clip); if (!L) return null;
+    var own = document.createElement('canvas'); own.width = L.cv.width; own.height = L.cv.height; own.getContext('2d').drawImage(L.cv, 0, 0);
+    var ent = { cv: own, x: L.x, y: L.y, bytes: own.width * own.height * 4 };
+    if (!slot.mod) {
+      lc.map[key] = ent; lc.order.push(key); lc.bytes += ent.bytes;
+      while (lc.bytes > lc.max && lc.order.length > 1) { var k = lc.order.shift(), old = lc.map[k]; if (old) { lc.bytes -= old.bytes; delete lc.map[k]; } }
+    }
+    return ent;
+  };
 
   /* backdrops: Classroom, City, a second city, Green screen, Transparent. Drawn once per size and kept. */
   PP.BACKDROPS = [{ id: 'classroom', name: 'Classroom' }, { id: 'skyline', name: 'City' }, { id: 'lline', name: 'City on the L' },

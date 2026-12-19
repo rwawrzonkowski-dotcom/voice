@@ -24,7 +24,7 @@ html = html.replace(/<link rel="apple-touch-icon"[^>]*>\n?/, '');
 html = html.replace(/<link rel="icon" href="[^"]*">/, '<link rel="icon" href="data:image/png;base64,' + b64('../img/icons/icon-192.png') + '">');
 
 // links to the other pages do not exist in a single file
-html = html.replace(/\s*<a class="btn" href="(index|movie)\.html">[^<]*<\/a>/g, '');
+html = html.replace(/\s*<a class="btn" href="(index|movie|puppet|episode|memes)\.html">[^<]*<\/a>/g, '');
 
 // scripts, inline
 html = html.replace(/<script src="([^"]+)"><\/script>/g, function (m, src) {

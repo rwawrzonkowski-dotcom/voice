@@ -243,7 +243,7 @@
   PP.propLayer = function (W, H, pr, set, geom) {
     var g = geom || PP.propGeom(W, H, pr, set); if (!g) return null;
     var cut = PP.propCut(g.def); if (!cut) return null;
-    var live = PP.fast && Math.max(W, H) <= 1100, N = Math.min(W, H), pads = SK.padsFor(N, STYLE);
+    var live = PP.fast && Math.max(W, H) <= (PP.fastMax || 1100), N = Math.min(W, H), pads = SK.padsFor(N, STYLE);
     var key = (g.def.pic ? g.def.id + ':' + g.def.svg().length : g.def.id) + '|' + g.k + '|' + (pr.flip ? 1 : 0) + '|' + Math.round(N) + '|' + (live ? 'f' : 'q');
     var e = cache[key];
     if (!e) {

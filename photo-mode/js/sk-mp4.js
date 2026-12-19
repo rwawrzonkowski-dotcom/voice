@@ -7,7 +7,8 @@
    API: SK.mp4.supported() -> boolean (sync check for VideoEncoder and VideoFrame)
         SK.mp4.encode({ width, height, frames, draw(i, ctx, canvas), onProgress(0..1), isCancelled(), audio })
           -> Promise<{ blob, codec, audio, voice }> (audio: a track was written, voice: it holds the given audio). Rejects with err.code 'unsupported' (no usable H.264 encoder), 'cancelled' or 'failed'.
-        SK.mp4.mux(video, audio) -> Blob (exposed for tests). */
+        SK.mp4.mux(video, audio) -> Blob (exposed for tests).
+        SK.mp4._internals: the box and track builders and the I420 conversion, for the long streaming export in ep-export.js. */
 (function () {
   'use strict';
   var SK = window.SK = window.SK || {};
@@ -40,11 +41,12 @@
   function desc(tag, parts) { var b = join(parts); return join([[tag, b.length], b]); }
 
   /* ---------- one track ----------
-     t: { id, kind 'vide'|'soun', ts (timescale), samples [{ data, dur, key, cts }], description (Uint8Array), width, height,
-          chunks [sample counts per chunk], offsets [file offset per chunk], shift (edit list media time, ts units) } */
+     t: { id, kind 'vide'|'soun', ts (timescale), samples [{ data | size, dur, key, cts }], description (Uint8Array), width, height,
+          chunks [sample counts per chunk], offsets [file offset per chunk], shift (edit list media time, ts units), co64 (true: 64 bit offsets) }
+     A sample gives its bytes in data or just their count in size (the streaming exporter keeps no bytes here). */
   function buildTrack(t, now, movieDurMs) {
     var n = t.samples.length, i, sizes = [], dur = 0, keys = [], needCtts = false, entry, minf, stbl;
-    for (i = 0; i < n; i++) { sizes.push(t.samples[i].data.length); dur += t.samples[i].dur; if (t.samples[i].key) keys.push(i + 1); if (t.samples[i].cts) needCtts = true; }
+    for (i = 0; i < n; i++) { sizes.push(t.samples[i].size != null ? t.samples[i].size : t.samples[i].data.length); dur += t.samples[i].dur; if (t.samples[i].key) keys.push(i + 1); if (t.samples[i].cts) needCtts = true; }
     var isV = t.kind === 'vide';
     if (isV) {
       entry = box('avc1', [zeros(6), be16(1), zeros(16), be16(t.width), be16(t.height), be32(0x00480000), be32(0x00480000), zeros(4), be16(1), zeros(32), be16(0x18), be16(0xffff),
@@ -75,7 +77,11 @@
     }
     stblParts.push(full('stsc', 0, 0, [be32(stsc.length / 3), u32list(stsc)]));
     stblParts.push(full('stsz', 0, 0, [be32(0), be32(n), u32list(sizes)]));
-    stblParts.push(full('stco', 0, 0, [be32(t.offsets.length), u32list(t.offsets)]));
+    if (t.co64) {          /* 64 bit chunk offsets, for files past 4 GB (only the streaming exporter, EP.exportMp4, asks for this) */
+      var o64 = new Uint8Array(t.offsets.length * 8), dv64 = new DataView(o64.buffer);
+      for (i = 0; i < t.offsets.length; i++) { dv64.setUint32(i * 8, Math.floor(t.offsets[i] / 4294967296)); dv64.setUint32(i * 8 + 4, t.offsets[i] >>> 0); }
+      stblParts.push(full('co64', 0, 0, [be32(t.offsets.length), o64]));
+    } else stblParts.push(full('stco', 0, 0, [be32(t.offsets.length), u32list(t.offsets)]));
     stbl = box('stbl', stblParts);
     minf = box('minf', [
       isV ? full('vmhd', 0, 1, [be16(0), zeros(6)]) : full('smhd', 0, 0, [be16(0), be16(0)]),
@@ -300,5 +306,9 @@
     });
   }
 
-  SK.mp4 = { supported: supported, encode: encode, mux: mux, FPS: FPS };
+  /* the pieces the streaming exporter (ep-export.js) builds its file from; not for other uses */
+  var internals = { be32: be32, be16: be16, fcc: fcc, join: join, box: box, full: full, u32list: u32list, zeros: zeros, MATRIX: MATRIX, mp4Now: mp4Now, buildTrack: buildTrack,
+    pickVideoConfig: pickVideoConfig, toI420: toI420, I420_COLOR: I420_COLOR, copyOut: copyOut, toBytes: toBytes, fail: fail, pause: pause,
+    FPS: FPS, FRAME_US: FRAME_US, VTS: VTS, VDELTA: VDELTA, KEY_EVERY: KEY_EVERY, ATS: ATS, AAC_FRAME: AAC_FRAME };
+  SK.mp4 = { supported: supported, encode: encode, mux: mux, FPS: FPS, _internals: internals };
 })();

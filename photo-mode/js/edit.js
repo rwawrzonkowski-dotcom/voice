@@ -1,6 +1,6 @@
 /* DIBS Photo Mode: editing on the picture. The contextual bar that pops up over a picked item, the turn, size and height tabs on
    its ring, pinch and twist, grabbing a part to pose it, near-miss picking, snapping and the undo history.
-   The page needs #ctxBar, #trn and #siz. Photo mode (ui.js) and the Movie Maker (movie-edit.js) both call DP.edit.init(cfg):
+   The page needs #ctxBar, #trn and #siz. Photo mode (ui.js) calls DP.edit.init(cfg):
      cfg.history  true (photo mode) keeps its own snapshot undo. false (Movie Maker) leaves undo to the page: it sets App.begin
                   (called before the first change of an edit), App.commit (called when the edit is done) and cfg.undo / cfg.redo.
      cfg.hide     bar buttons to leave out, for example ['give'].
