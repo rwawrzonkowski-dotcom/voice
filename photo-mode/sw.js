@@ -1,6 +1,6 @@
 /* DIBS Photo Mode: offline cache. Registered only when the page is served over http or https.
    Pages are fetched from the network first and the cache is the offline fallback. Bump CACHE whenever the FILES list changes. */
-var CACHE = 'dibs-photo-mode-v26';
+var CACHE = 'dibs-photo-mode-v27';
 var FILES = [
   './',
   'index.html',
@@ -37,7 +37,6 @@ var FILES = [
   'js/pp-danceui.js',
   'js/pp-export.js',
   'js/pp-show.js',
-  'js/pp-showui.js',
   'js/pp-ui.js',
   'js/ep-psd.js',
   'js/ep-script.js',
@@ -60,9 +59,9 @@ var FILES = [
   'css/episode.css',
   '../js/board-data.js',
   'movie.html',
+  'js/movie-retired.js',
   'manifest.webmanifest',
   'css/photo.css',
-  'css/movie.css',
   'js/assets.js',
   'js/store.js',
   'js/extras.js',
@@ -75,13 +74,6 @@ var FILES = [
   'js/app.js',
   'js/edit.js',
   'js/ui.js',
-  'js/movie-showcase.js',
-  'js/movie.js',
-  'js/movie-actions.js',
-  'js/movie-ui.js',
-  'js/movie-templates.js',
-  'js/movie-quick.js',
-  'js/movie-edit.js',
   'vendor/three.min.js',
   '../fonts/lexend-latin-400-normal.woff2',
   '../fonts/lexend-latin-700-normal.woff2',

@@ -17,9 +17,12 @@
 <div id="app">
   <main id="stage" aria-label="Photo preview">
     <p id="frameInfo" class="frameinfo"></p>
-    <a class="movielink" href="movie.html">Movie maker</a>
-    <a class="movielink stickerlink" href="stickers.html">Stickers</a>
-    <a class="movielink puppetlink" href="puppet.html">Puppets</a>
+    <nav class="toplinks" aria-label="Other tools">
+      <a class="movielink" href="puppet.html">Puppet Studio</a>
+      <a class="movielink" href="episode.html">Episodes</a>
+      <a class="movielink" href="stickers.html">Stickers</a>
+      <a class="movielink" href="memes.html">Memes</a>
+    </nav>
     <div id="frameBox">
       <canvas id="gl" aria-label="3D scene"></canvas>
       <canvas id="ov" tabindex="0" aria-label="Scene view. Drag to move the camera. Arrow keys move the selected item."></canvas>

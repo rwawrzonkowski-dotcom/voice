@@ -2,6 +2,14 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-19: Clean-up: Movie Maker retired, Shows moved to Episodes
+
+- `photo-mode/movie.html` is now a short page that says Movie Maker moved into Episodes. It has an Open Episodes link and a Download my saved movies button (`js/movie-retired.js`) that reads the old saved movies and recipes from this browser and saves them as one JSON file. The Movie Maker scripts and `css/movie.css` are removed.
+- Puppet Studio: the Show tab is now an Episodes tab that opens `episode.html`. `js/pp-showui.js` is removed; `js/pp-show.js` stays because Episodes reads old Shows with it.
+- Every page links to Photo mode, Puppet Studio, Episodes, Stickers and Memes (not itself). No page links to Movie Maker.
+- `photo-mode/README.md` is now a short index. The how-to text is in `photo-mode/guides/` (one file for each page, including a new Episodes guide with the Procreate Pocket steps).
+- New `photo-mode/tools/check-sw.js` checks that every file in `sw.js` exists.
+
 ## 2026-12-13: Ellester and holiday extras in photo mode
 
 - New character Ellester™ (five squirrels in one yellow ball gown, from V.O.I.C.E. 3.9) in every photo mode tool: photo mode, Puppet Studio, Stickers, movies and memes, with the body colors. Her two sleeves (each with a squirrel) pose like wings; the feet and the squirrel peeking under the hem are the legs. All rights reserved.

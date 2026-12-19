@@ -3,174 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DIBS Movie Maker</title>
-<meta name="description" content="Turn photo mode scenes into short paper-diorama movies. Keyframe poses, camera and light, add bubbles and captions, and save a video.">
+<title>DIBS Movie Maker has moved</title>
+<meta name="description" content="Movie Maker has moved into DIBS Episodes. Take your saved movies with you.">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#fbf6ea">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; worker-src 'self'; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'none'">
-<link rel="manifest" href="manifest.webmanifest">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="icon" href="../img/icons/icon-192.png">
 <link rel="apple-touch-icon" href="../img/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="css/photo.css">
-<link rel="stylesheet" href="css/movie.css">
+<link rel="stylesheet" href="css/stickers.css">
+<style>
+.moved{max-width:560px;margin:18px auto 0}
+.moved .panel{padding:18px 18px 20px;background:var(--card);color:var(--ink);border-width:3px;box-shadow:5px 5px 0 var(--ink)}
+.moved .sheet{background:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:16px;margin:0 0 16px}
+.moved .big{display:flex;width:100%;min-height:64px;font-size:20px}
+.moved h2{font-size:22px}
+#dlMsg{margin-top:10px;min-height:1.4em;font-weight:700}
+</style>
 </head>
 <body>
-<div id="mm">
-  <header id="mmTop">
-    <a id="mmToPhoto" class="mmlink" href="index.html">Photo mode</a>
-    <a id="mmToStickers" class="mmlink" href="stickers.html">Stickers</a>
-    <a id="mmToPuppets" class="mmlink" href="puppet.html">Puppets</a>
-    <input type="text" id="mmTitle" aria-label="Movie title" maxlength="60" autocomplete="off" placeholder="Movie title">
-    <select id="mmPlatform" aria-label="Video size"></select>
-    <button type="button" id="mmExport" class="btn primary">Export video</button>
+<div class="app">
+  <header class="top">
+    <h1>DIBS Movie Maker</h1>
+    <nav class="links" aria-label="Other tools">
+      <a class="btn" href="index.html">Photo mode</a>
+      <a class="btn" href="puppet.html">Puppet Studio</a>
+      <a class="btn" href="episode.html">Episodes</a>
+      <a class="btn" href="stickers.html">Stickers</a>
+      <a class="btn" href="memes.html">Memes</a>
+    </nav>
   </header>
-
-  <main id="stage" aria-label="Movie preview">
-    <p id="frameInfo" class="frameinfo"></p>
-    <div id="frameBox">
-      <canvas id="gl" aria-label="3D scene"></canvas>
-      <canvas id="ov" tabindex="0" aria-label="Scene view. Drag to move the camera. Tap a character to pick it."></canvas>
-      <canvas id="cap" aria-hidden="true"></canvas>
-      <div id="guides" aria-hidden="true">
-        <div id="gridLines"></div>
-        <div id="safeZones"></div>
-        <div id="circleGuide"></div>
-        <div id="bannerSafe"></div>
+  <main class="moved">
+    <div class="panel">
+      <div class="sheet">
+        <h2>Movie Maker has moved into Episodes</h2>
+        <p>Episodes makes longer shows, from 2 to 15 minutes, with scenes, a script, voices and music.</p>
       </div>
-      <div id="reticle" aria-hidden="true"></div>
-      <button type="button" id="hgt" class="hgt" aria-label="Height tab. Drag up or down to lift the selected item" title="Drag up or down to lift" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L6 10h12zM12 21l-6-7h12z"/></svg></button>
-      <button type="button" id="giveBtn" class="givebtn" hidden>Give</button>
-      <button type="button" id="trn" class="hgt hdl hturn" aria-label="Turn tab. Drag around the ring to turn the selected item. Arrow keys turn it in steps" title="Drag around the ring to turn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 3.5v4.5h-4.5"/></svg></button>
-      <button type="button" id="siz" class="hgt hdl hsize" aria-label="Size tab. Drag away from the item to make it bigger, toward it to make it smaller" title="Drag to resize" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11h9v9z"/><path d="M10 14L20 4M14.5 4H20v5.5"/></svg></button>
-      <div id="poseDots" aria-label="Pose handles. Drag a dot to move that part" hidden></div>
-      <div id="flash" aria-hidden="true"></div>
+      <a class="btn primary big" href="episode.html">Open Episodes</a>
+      <div class="sheet" style="margin-top:16px">
+        <h3 style="margin-top:0">Your old movies</h3>
+        <p class="help">Movies you saved in Movie Maker are still kept in this browser. Download them as one file to keep.</p>
+        <p style="margin-top:10px"><button type="button" class="btn" id="dlBtn">Download my saved movies</button></p>
+        <p id="dlMsg" role="status" aria-live="polite"></p>
+      </div>
     </div>
-    <div id="ctxBar" class="ctxbar" role="toolbar" aria-label="Edit the picked item" hidden></div>
-    <div id="drawBar" role="group" aria-label="Draw a path" hidden>
-      <p id="drawHelp">Draw on the floor with your finger</p>
-      <div class="drawbtns"><button type="button" id="drawDone" class="btn primary">Done</button><button type="button" id="drawCancel" class="btn">Cancel</button></div>
-    </div>
-    <button type="button" id="fsBtn" class="fsbtn" aria-label="Full screen picture" title="Full screen picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-    <div id="fsBar" role="group" aria-label="Full screen controls" hidden>
-      <button type="button" id="fsPlay" class="btn" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="fsPlayIcon" d="M7 4l13 8-13 8z"/></svg><span id="fsPlayText">Play</span></button>
-      <span id="fsTime" class="mmtime">0:00 of 0:00</span>
-      <button type="button" id="fsExit" class="btn" aria-label="Leave full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg><span>Exit</span></button>
-    </div>
-    <div id="msg" role="status" aria-live="polite"></div>
-    <div id="mmLoading" role="status" aria-live="polite" hidden><span id="mmLoadingText">Getting your shots ready</span></div>
   </main>
-
-  <div id="mmTransport">
-    <button type="button" id="mmPlay" class="btn" aria-label="Play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="mmPlayIcon" d="M7 4l13 8-13 8z"/></svg><span id="mmPlayText">Play</span></button>
-    <span id="mmTime" class="mmtime">0:00 of 0:00</span>
-    <button type="button" id="mmKeys" class="btn keysbtn" aria-pressed="false" aria-label="Show the keys timeline"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18"/><path d="M12 4l5 5-5 5-5-5z"/></svg><span class="klabel">Keys</span></button>
-    <span class="mmspacer"></span>
-    <button type="button" id="mmSetKey" class="btn">Set key</button>
-    <button type="button" id="mmUndo" class="btn" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L4 9l5 5"/><path d="M4 9h10a6 6 0 0 1 0 12h-4"/></svg><span class="tlabel">Undo</span></button>
-    <button type="button" id="mmRedo" class="btn" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l5 5-5 5"/><path d="M20 9H10a6 6 0 0 0 0 12h4"/></svg><span class="tlabel">Redo</span></button>
-    <button type="button" id="mmSnap" class="btn" data-snap aria-pressed="false" aria-label="Snap to the floor grid"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg><span class="tlabel">Snap</span></button>
-    <button type="button" id="mmTools" class="btn tools" aria-haspopup="dialog" aria-expanded="false" aria-controls="mmPanel">Tools</button>
-  </div>
-
-  <div id="mmScrub" aria-label="Time"><div id="scrubTrack" role="slider" tabindex="0" aria-label="Time. Drag to move the playhead." aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"><span id="scrubFill" aria-hidden="true"></span><span id="scrubHead" aria-hidden="true"></span></div><span id="scrubTime" class="mmtime" aria-hidden="true"></span></div>
-
-  <div id="mmScrim" hidden></div>
-
-  <div id="mmSide">
-    <section id="mmShots" aria-label="Shots"></section>
-    <section id="mmTimeline" aria-label="Timeline"></section>
-    <section id="mmKeyBar" aria-label="Selected key" hidden></section>
-    <div id="ctxSheet" class="ctxsheet" role="region" aria-labelledby="ctxTitle" hidden>
-      <div class="sheethead" id="ctxHead">
-        <h2 id="ctxTitle">Edit</h2>
-        <span class="sheetundo"><button type="button" id="ctxUndo" class="ubtn" aria-label="Undo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L4 9l5 5"/><path d="M4 9h10a6 6 0 0 1 0 12h-4"/></svg><span>Undo</span></button><button type="button" id="ctxRedo" class="ubtn" aria-label="Redo" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l5 5-5 5"/><path d="M20 9H10a6 6 0 0 0 0 12h4"/></svg><span>Redo</span></button></span>
-        <button type="button" id="ctxDone" class="btn primary small">Done</button>
-      </div>
-      <div id="ctxBody"></div>
-    </div>
-    <aside id="mmPanel" data-open="false" data-view="list" aria-label="Tools">
-      <header class="sh-head">
-        <button type="button" id="shBack" class="sh-back" aria-label="Back to Tools"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>Tools</span></button>
-        <h2 id="shTitle" tabindex="-1">Tools</h2>
-        <button type="button" id="shDone" class="sh-done">Done</button>
-      </header>
-      <div class="sh-split">
-        <nav id="shList" class="sh-nav" aria-label="Tools"></nav>
-        <div id="shPage" class="sh-page"><div id="mmContent"></div></div>
-      </div>
-    </aside>
-  </div>
 </div>
-
-<div id="exportModal" class="modal" hidden>
-  <div class="dlg mmdlg" role="dialog" aria-modal="true" aria-labelledby="exTitle">
-    <header class="sh-head"><h2 id="exTitle">Export video</h2><button type="button" id="exTop" class="sh-done">Close</button></header>
-    <div class="dlgbody">
-    <div id="exSetup">
-      <p id="exSummary" class="sizeline"></p>
-      <button type="button" class="tog" id="exFast" aria-pressed="false"><span>Fast, half size</span><span class="track" aria-hidden="true"></span></button>
-      <p class="hint">Fast makes a smaller file and finishes sooner. Good for a phone.</p>
-      <button type="button" class="tog" id="exSound" aria-pressed="false" hidden><span>Include sound</span><span class="track" aria-hidden="true"></span></button>
-      <p id="exNote" class="hint"></p>
-      <div class="dlgbtns">
-        <button type="button" id="exStart" class="btn primary">Make the video</button>
-        <button type="button" id="exClose" class="btn">Not now</button>
-      </div>
-    </div>
-    <div id="exBusy" hidden>
-      <p id="exPhase" class="sizeline">Frame 0 of 0</p>
-      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="exBar"><i id="exBarFill"></i></div>
-      <p id="exHelp" class="hint">Keep this page open. Each frame is drawn one at a time.</p>
-      <div class="dlgbtns"><button type="button" id="exCancel" class="btn">Cancel</button></div>
-    </div>
-    <div id="exDone" hidden>
-      <div class="resimg"><video id="exVideo" controls playsinline muted></video></div>
-      <p id="exInfo" class="small"></p>
-      <div class="dlgbtns">
-        <button type="button" id="exSave" class="btn primary">Save video</button>
-        <button type="button" id="exBack" class="btn">Back to the movie</button>
-      </div>
-    </div>
-    </div>
-  </div>
-</div>
-
-<div id="confirmModal" class="modal" hidden>
-  <div class="dlg small mmdlg" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
-    <header class="sh-head"><h2 id="cfTitle">Start a new movie?</h2><button type="button" id="cfTop" class="sh-done">Close</button></header>
-    <div class="dlgbody">
-    <p id="cfText">Your current movie is saved automatically, but it will be replaced.</p>
-    <div class="dlgbtns">
-      <button type="button" id="cfYes" class="btn primary">Start new movie</button>
-      <button type="button" id="cfNo" class="btn">Keep this one</button>
-    </div>
-    </div>
-  </div>
-</div>
-
-<input type="file" id="fileScene" accept=".json,application/json" hidden>
-<input type="file" id="fileMovie" accept=".json,application/json" hidden>
-<input type="file" id="fileAudio" accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/ogg,.mp3,.m4a,.wav,.ogg" hidden>
-
-<noscript><p style="padding:24px">The movie maker needs JavaScript.</p></noscript>
-<script src="vendor/three.min.js"></script>
-<script src="js/assets.js"></script>
-<script src="js/store.js"></script>
-<script src="js/extras.js"></script>
-<script src="js/craft.js"></script>
-<script src="js/puppets.js"></script>
-<script src="js/sets.js"></script>
-<script src="js/dof.js"></script>
-<script src="js/controls.js"></script>
-<script src="js/stickers.js"></script>
-<script src="js/app.js"></script>
-<script src="js/edit.js"></script>
-<script src="js/movie-showcase.js"></script>
-<script src="js/movie.js"></script>
-<script src="js/movie-actions.js"></script>
-<script src="js/movie-edit.js"></script>
-<script src="js/movie-ui.js"></script>
-<script src="js/movie-templates.js"></script>
-<script src="js/movie-quick.js"></script>
+<noscript><p style="padding:24px">This page needs JavaScript to download your saved movies.</p></noscript>
+<script src="js/movie-retired.js"></script>
 </body>
 </html>
