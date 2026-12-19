@@ -1,6 +1,6 @@
 /* DIBS Photo Mode: offline cache. Registered only when the page is served over http or https.
    Pages are fetched from the network first and the cache is the offline fallback. Bump CACHE whenever the FILES list changes. */
-var CACHE = 'dibs-photo-mode-v25';
+var CACHE = 'dibs-photo-mode-v26';
 var FILES = [
   './',
   'index.html',
@@ -42,6 +42,22 @@ var FILES = [
   'js/ep-psd.js',
   'js/ep-script.js',
   'js/ep-export.js',
+  'js/ep-core.js',
+  'js/ep-audio.js',
+  'js/ep-assets.js',
+  'js/ep-run.js',
+  'js/ep-live.js',
+  'js/ep-out.js',
+  'js/ep-timeline.js',
+  'js/ep-ui.js',
+  'js/ep-ui-ep.js',
+  'js/ep-ui-shot.js',
+  'js/ep-ui-sound.js',
+  'js/ep-ui-pocket.js',
+  'js/ep-ui-out.js',
+  'js/ep-boot.js',
+  'episode.html',
+  'css/episode.css',
   '../js/board-data.js',
   'movie.html',
   'manifest.webmanifest',

@@ -39,6 +39,7 @@
   PP.ready = function (set) {
     var jobs = [PP.loadProps(set)];
     if (set.wall === 'pic' && set.wallPic) jobs.push(new Promise(function (res) { var t = setInterval(function () { if (PP.imgFor(set.wallPic)) { clearInterval(t); res(); } }, 30); setTimeout(function () { clearInterval(t); res(); }, 4000); }));
+    if (set.floor === 'pic' && set.floorPic) jobs.push(new Promise(function (res) { var t = setInterval(function () { if (PP.imgFor(set.floorPic)) { clearInterval(t); res(); } }, 30); setTimeout(function () { clearInterval(t); res(); }, 4000); }));
     return Promise.all(jobs);
   };
   var bgEpoch = 0;
@@ -92,8 +93,14 @@
     for (i = 0; i < n; i++) ys.push(ys[i] + (H - y0) * w[i] / sum);
     return ys;
   }
-  function drawFloor(c, W, H, id, floorY) {
+  function drawFloor(c, W, H, id, floorY, set) {
     if (!id || id === 'none') return;
+    if (id === 'pic') {   // a floor picture (from Procreate Pocket): covers from the floor line down
+      var fim = set && set.floorPic ? PP.imgFor(set.floorPic) : null, fy = Math.round(floorY * H);
+      if (fim) { var fk = Math.max(W / fim.naturalWidth, (H - fy) / fim.naturalHeight), fw = fim.naturalWidth * fk, fh = fim.naturalHeight * fk; c.save(); c.beginPath(); c.rect(0, fy, W, H - fy); c.clip(); c.drawImage(fim, (W - fw) / 2, H - fh, fw, fh); c.restore(); }
+      c.fillStyle = INK; c.fillRect(0, fy, W, Math.max(1.5, Math.min(W, H) * 0.0048));
+      return;
+    }
     var m = Math.min(W, H), y0 = Math.round(floorY * H), i, j, x, ys, line = Math.max(1.5, m * 0.004);
     if (id === 'wood') {
       c.fillStyle = '#d9a566'; c.fillRect(0, y0, W, H - y0);
@@ -148,14 +155,14 @@
     if (o.bg) { wall = o.bg; floor = 'none'; }
     else if (o.solid && wall === 'none') wall = 'cream';
     if (wall === 'none' && floor === 'none') return null;
-    var pk = set.wallPic ? set.wallPic.length + ':' + set.wallPic.slice(-20) : '';
+    var pk = (set.wallPic ? set.wallPic.length + ':' + set.wallPic.slice(-20) : '') + (floor === 'pic' && set.floorPic ? 'f' + set.floorPic.length + ':' + set.floorPic.slice(-20) : '');
     var key = W + 'x' + H + '|' + wall + '|' + floor + '|' + (set.floorY || 0.74) + '|' + pk + '|' + bgEpoch;
     var cache = set._bg || (set._bg = {});
     if (!cache[key]) {
       var ks = Object.keys(cache); if (ks.length > 4) delete cache[ks[0]];
       var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       var c = cv.getContext('2d');
-      drawWall(c, W, H, wall, set); drawFloor(c, W, H, floor, set.floorY || 0.74);
+      drawWall(c, W, H, wall, set); drawFloor(c, W, H, floor, set.floorY || 0.74, set);
       cache[key] = cv;
     }
     return cache[key];
@@ -173,7 +180,7 @@
   /* ---------- the set ---------- */
   PP.newSet = function (name) { return { v: 1, name: name || '', wall: 'classroom', wallPic: null, floor: 'none', floorY: 0.74, pics: {}, props: [] }; };
   PP.cloneSet = function (s) {
-    var o = { v: 1, name: s.name || '', wall: s.wall, wallPic: s.wallPic || null, floor: s.floor, floorY: s.floorY, pics: {}, props: JSON.parse(JSON.stringify(s.props || [])) }, k;
+    var o = { v: 1, name: s.name || '', wall: s.wall, wallPic: s.wallPic || null, floorPic: s.floorPic || null, floor: s.floor, floorY: s.floorY, pics: {}, props: JSON.parse(JSON.stringify(s.props || [])) }, k;
     for (k in (s.pics || {})) o.pics[k] = { u: s.pics[k].u, w: s.pics[k].w, h: s.pics[k].h, name: s.pics[k].name };
     return o;
   };
@@ -188,6 +195,7 @@
     s.floorY = clamp(+o.floorY || 0.74, 0.6, 0.78);
     if (typeof o.wallPic === 'string' && /^data:image\/(jpeg|png);base64,/.test(o.wallPic)) s.wallPic = o.wallPic;
     if (s.wall === 'pic' && !s.wallPic) s.wall = 'paper-cream';
+    if (typeof o.floorPic === 'string' && /^data:image\/(jpeg|png);base64,/.test(o.floorPic)) { s.floorPic = o.floorPic; if (o.floor === 'pic') s.floor = 'pic'; }
     for (k in (o.pics || {})) { var p = o.pics[k]; if (p && typeof p.u === 'string' && /^data:image\/(jpeg|png);base64,/.test(p.u) && p.w > 0 && p.h > 0) s.pics[String(k).slice(0, 24)] = { u: p.u, w: +p.w, h: +p.h, name: String(p.name || 'Picture').slice(0, 40) }; }
     (o.props || []).slice(0, 200).forEach(function (pr) {
       if (!pr || !PP.propDef(pr.kind, s)) return;
@@ -331,6 +339,7 @@
       var p = set.pics[id], ext = mimeOf(p.u) === 'image/jpeg' ? 'jpg' : 'png', file = 'img/' + id + '.' + ext;
       meta.pics[id] = { file: file, w: p.w, h: p.h, name: p.name }; jobs.push([prefix + file, dataBytes(p.u)]);
     })(k);
+    if (set.floorPic) { var fext = mimeOf(set.floorPic) === 'image/jpeg' ? 'jpg' : 'png'; meta.floorPic = { file: 'img/floor.' + fext }; jobs.push([prefix + 'img/floor.' + fext, dataBytes(set.floorPic)]); }
     if (set.wallPic) { var wext = mimeOf(set.wallPic) === 'image/jpeg' ? 'jpg' : 'png'; meta.wallPic = { file: 'img/wall.' + wext }; jobs.push([prefix + 'img/wall.' + wext, dataBytes(set.wallPic)]); }
     return jobs.reduce(function (ch, j) { return ch.then(function () { return z.add(j[0], j[1]); }); }, z.add(prefix + 'set.json', JSON.stringify(meta)));
   };
@@ -341,8 +350,9 @@
     var meta;
     try { meta = JSON.parse(new TextDecoder().decode(files[prefix + 'set.json'])); } catch (e) { throw new Error('This set file is damaged.'); }
     if (meta.format !== 'dibs-puppet-set') throw new Error('This is not a Puppet Studio set.');
-    var o = { name: meta.name, wall: meta.wall, floor: meta.floor, floorY: meta.floorY, props: meta.props, pics: {}, wallPic: null }, k;
+    var o = { name: meta.name, wall: meta.wall, floor: meta.floor, floorY: meta.floorY, props: meta.props, pics: {}, wallPic: null, floorPic: null }, k;
     for (k in (meta.pics || {})) { var p = meta.pics[k], b = files[prefix + p.file]; if (b) o.pics[k] = { u: dataUrl(b, /\.jpe?g$/.test(p.file) ? 'image/jpeg' : 'image/png'), w: p.w, h: p.h, name: p.name }; }
+    if (meta.floorPic && files[prefix + meta.floorPic.file]) o.floorPic = dataUrl(files[prefix + meta.floorPic.file], /\.jpe?g$/.test(meta.floorPic.file) ? 'image/jpeg' : 'image/png');
     if (meta.wallPic && files[prefix + meta.wallPic.file]) o.wallPic = dataUrl(files[prefix + meta.wallPic.file], /\.jpe?g$/.test(meta.wallPic.file) ? 'image/jpeg' : 'image/png');
     return PP.cleanSet(o);
   };
