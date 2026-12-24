@@ -58,7 +58,7 @@
         var x = c.getContext('2d');
         if (!src.plain) x.drawImage(prep.sil, 0, 0);
         x.drawImage(prep.art, 0, 0);
-        compCache[key] = { canvas: c, aspect: prep.cw / prep.ch, prep: prep };
+        compCache[key] = { canvas: c, aspect: prep.cw / prep.ch };
         if (DP.onOverlayAssets) DP.onOverlayAssets();
       }, function () { compCache[key] = { canvas: document.createElement('canvas'), aspect: 1 }; });
     }

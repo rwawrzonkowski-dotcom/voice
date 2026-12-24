@@ -43,6 +43,9 @@
   /* Draw art into a canvas with a margin, then build the white die-cut silhouette and a small hit mask.
      src is an SVG string or an <img>. frame (optional) = {w,h} units to map to the content box (for puppet parts). */
   var N = 1024, M = 28, R = 17;
+  /* after a crash: every picture at half the size, a quarter of the memory. Call before anything is drawn. */
+  DP.small = false;
+  DP.useSmallPictures = function () { if (!DP.small) { DP.small = true; N /= 2; M /= 2; R /= 2; } };
   DP.CARD_N = N;
   DP.prepArt = function (src, o) {
     o = o || {};
@@ -99,6 +102,14 @@
     return t;
   }
   DP.canvasTexture = tex;
+  /* Hand a finished picture to the graphics chip now and let go of the canvas it was drawn on. Phones close a page that holds too
+     much, and every picture used to be kept twice. App.rebuild draws them again if the browser resets the graphics. */
+  DP.uploadAndFree = function (t) {
+    if (!DP.renderer) return;
+    var cv = t.image;
+    DP.renderer.initTexture(t);
+    cv.width = cv.height = 0;
+  };
   function paperMat(map, color, side) {
     var m = new THREE.MeshStandardMaterial({ map: map, color: color === undefined ? 0xffffff : color, roughness: 0.96, metalness: 0, alphaTest: 0.5, side: side || THREE.FrontSide });
     m.alphaToCoverage = DP.useA2C;
@@ -116,6 +127,8 @@
   };
   var planeGeo = new THREE.PlaneGeometry(1, 1);
 
+  function contourOf(prep) { return DP.contour(prep.sil, prep.box ? Math.max(16, Math.round(256 * prep.box.w / prep.cw)) : 256); }
+
   /* A layer = art plane + white edge plane + cardstock back plane. Sizes are the content box in world units.
      In Crafty mode the layer also gets a corrugated cardboard side wall that follows the cut outline, and
      (o.curl) a slight bend. */
@@ -125,7 +138,14 @@
     var crafty = DP.craft.on;
     var g = new THREE.Group();
     var fw = worldW * prep.cw / (prep.cw - 2 * M), fh = worldH * prep.ch / (prep.ch - 2 * M);
-    var tArt = tex(prep.art, true), tSil = tex(prep.sil, false);
+    // a trimmed picture (trimPrep) covers only part of the card: same scale, moved to where it belongs
+    var box = prep.box, ox = 0, oy = 0;
+    if (box) {
+      ox = ((box.x + box.w / 2) / prep.cw - 0.5) * fw; oy = (0.5 - (box.y + box.h / 2) / prep.ch) * fh;
+      fw *= box.w / prep.cw; fh *= box.h / prep.ch;
+    }
+    if (!prep.tArt) { prep.tArt = tex(prep.art, true); prep.tSil = tex(prep.sil, false); }
+    var tArt = prep.tArt, tSil = prep.tSil;
     var edgeZ = o.edgeZ !== undefined ? o.edgeZ : -0.02;
     var thick = crafty && !o.noWall;
     var backZ = o.backZ !== undefined ? o.backZ : (thick ? -0.06 : -0.04);
@@ -141,24 +161,26 @@
     var back = new THREE.Mesh(geo, paperMat(tSil, CARD_BACK, THREE.DoubleSide));
     back.scale.set(fw, fh, 1); back.position.z = backZ;
     back.receiveShadow = true;
+    [art, edge, back].forEach(function (m) { m.position.x = ox; m.position.y = oy; });
     g.add(back, edge, art);
     if (thick) {
       var key = fw.toFixed(3) + 'x' + fh.toFixed(3) + '/' + backZ + '/' + (warp ? 'w' + curlSeed : '');
       var wg = warp ? null : (prep.walls && prep.walls[key]);
       if (!wg) {
-        if (!prep.runs) prep.runs = DP.contour(prep.sil, 256);
+        if (!prep.runs) prep.runs = contourOf(prep);
         wg = DP.wallGeometry(prep.runs, fw, fh, backZ, edgeZ, warp);
         if (!warp) { prep.walls = prep.walls || {}; prep.walls[key] = wg; }
       }
-      if (wg) { var wm = DP.wallMesh(wg); wm.userData.ownGeo = !!warp; g.add(wm); g.userData.wall = wm; }
+      if (wg) { var wm = DP.wallMesh(wg); wm.position.set(ox, oy, 0); wm.userData.ownGeo = !!warp; g.add(wm); g.userData.wall = wm; }
     }
+    if (prep.held) { DP.uploadAndFree(tArt); DP.uploadAndFree(tSil); prep.held = false; }
     g.userData = { prep: prep, fw: fw, fh: fh, textures: [tArt, tSil], art: art, edge: edge, back: back, ownGeo: ownGeo, wallOwn: warp && g.userData.wall ? g.userData.wall : null };
     edge.userData.mask = prep.mask; edge.userData.hit = true;
     return g;
   };
   DP.disposeLayer = function (g) {
     var u = g.userData; if (!u || !u.textures) return;
-    u.textures.forEach(function (t) { t.dispose(); });
+    DP.releasePrep(u.prep);     // the pictures are shared, so they go when the last layer that shows them goes
     [u.art, u.edge, u.back].forEach(function (m) {
       var i = DP.paperMats.indexOf(m.material); if (i >= 0) DP.paperMats.splice(i, 1);
       m.material.dispose(); if (m.customDepthMaterial) m.customDepthMaterial.dispose();
@@ -475,11 +497,67 @@
     return d;
   };
 
-  var rasterCache = {};   // svg -> prep
+  /* Finished pictures, shared by every layer that shows the same drawing. Each caller of sharedPrep holds one share: makeLayer takes it
+     over and disposeLayer gives it back, or the caller gives it back with releasePrep. The last one out frees the memory. */
+  var shared = {};   // key -> { p: promise of prep, n: shares }
+  function sharedPrep(key, make) {
+    var e = shared[key];
+    if (!e) {
+      e = shared[key] = { n: 0, key: key };
+      e.p = make().then(function (prep) {
+        prep.share = e; prep.held = true;
+        prep.thumb = artThumb(prep);
+        if (DP.craft.on) prep.runs = contourOf(prep);
+        return prep;
+      });
+      e.p.catch(function () { if (shared[key] === e) delete shared[key]; });
+    }
+    e.n++;
+    return e.p;
+  }
+  DP.releasePrep = function (prep) {
+    var e = prep && prep.share;
+    if (!e || --e.n > 0) return;
+    if (shared[e.key] === e) delete shared[e.key];
+    if (prep.tArt) { prep.tArt.dispose(); prep.tSil.dispose(); }
+    for (var k in prep.walls) if (prep.walls[k]) prep.walls[k].dispose();
+    prep.art.width = prep.art.height = prep.sil.width = prep.sil.height = 0;
+  };
+  /* a small copy of the whole card for the item list, made while the art is still at hand */
+  function artThumb(prep) {
+    var c = document.createElement('canvas'), k = 128 / Math.max(prep.cw, prep.ch), b = prep.box || { x: 0, y: 0, w: prep.cw, h: prep.ch };
+    c.width = Math.round(prep.cw * k); c.height = Math.round(prep.ch * k);
+    c.getContext('2d').drawImage(prep.art, b.x * k, b.y * k, b.w * k, b.h * k);
+    return c;
+  }
+  /* Most of a puppet part's square is empty. Keep only the drawn part, at the same sharpness. */
+  function trimPrep(prep) {
+    var m = prep.mask, x0 = m.w, y0 = m.h, x1 = -1, y1 = -1, x, y;
+    for (y = 0; y < m.h; y++) for (x = 0; x < m.w; x++) if (m.a[y * m.w + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return prep;
+    var kx = prep.cw / m.w, ky = prep.ch / m.h;     // the mask is small, so leave one of its pixels all round
+    var b = { x: Math.max(0, Math.floor((x0 - 1) * kx)), y: Math.max(0, Math.floor((y0 - 1) * ky)) };
+    b.w = Math.min(prep.cw, Math.ceil((x1 + 2) * kx)) - b.x; b.h = Math.min(prep.ch, Math.ceil((y1 + 2) * ky)) - b.y;
+    function cut(cv, w, h) {
+      var c = document.createElement('canvas'); c.width = w || b.w; c.height = h || b.h;
+      c.getContext('2d').drawImage(cv, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height);
+      return c;
+    }
+    var big = b.w >= b.h, mw = big ? 96 : Math.max(1, Math.round(96 * b.w / b.h)), mh = big ? Math.max(1, Math.round(96 * b.h / b.w)) : 96;
+    var d = cut(prep.sil, mw, mh).getContext('2d').getImageData(0, 0, mw, mh).data, a = new Uint8Array(mw * mh);
+    for (var i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    var art = cut(prep.art), sil = cut(prep.sil);
+    prep.art.width = prep.art.height = prep.sil.width = prep.sil.height = 0;
+    prep.art = art; prep.sil = sil; prep.mask = { w: mw, h: mh, a: a }; prep.box = b;
+    return prep;
+  }
+  /* o.trim: for parts, emotes and worn things. Standing cards keep their full sheet, because their bend follows the sheet. */
   function cachedPrep(svg, o) {
-    var key = svg + (o && o.square ? '#sq' : '') + (o && o.noCraft ? '#nc' : (DP.craft.on ? '#c' : ''));
-    if (!rasterCache[key]) rasterCache[key] = DP.prepArt(svg, o);
-    return rasterCache[key];
+    var key = svg + (o && o.square ? '#sq' : '') + (o && o.trim ? '#t' : '') + (DP.craft.on ? '#c' : '');
+    return sharedPrep(key, function () { var p = DP.prepArt(svg, o); return o && o.trim ? p.then(trimPrep) : p; });
+  }
+  function uploadPrep(data) {
+    return sharedPrep('upload ' + data + (DP.craft.on ? '#c' : ''), function () { return loadImage(data).then(function (im) { return DP.prepArt(im); }); });
   }
 
   var D2R = Math.PI / 180;
@@ -517,7 +595,7 @@
     var svgs = def.make(this.pose.color);
     this.svgs = svgs;
     var jobs = def.parts.map(function (id) {
-      return cachedPrep(svgs[id], { square: true }).then(function (prep) { return { id: id, prep: prep }; });
+      return cachedPrep(svgs[id], { square: true, trim: true }).then(function (prep) { return { id: id, prep: prep }; });
     });
     return Promise.all(jobs).then(function (list) {
       list.forEach(function (it, i) {
@@ -578,8 +656,8 @@
       var self = this, seq = this.swapSeq, svgs = def.make(pose0.color);
       Object.keys(svgs).forEach(function (pid) {
         if (!self.parts[pid] || svgs[pid] === self.svgs[pid]) return;
-        cachedPrep(svgs[pid], { square: true }).then(function (prep) {
-          if (seq !== self.swapSeq || !self.parts[pid]) return;
+        cachedPrep(svgs[pid], { square: true, trim: true }).then(function (prep) {
+          if (self.gone || seq !== self.swapSeq || !self.parts[pid]) { DP.releasePrep(prep); return; }
           self.swapPart(pid, prep);
         });
       });
@@ -603,6 +681,7 @@
     return out;
   };
   Puppet.prototype.dispose = function () {
+    this.gone = true;
     for (var id in this.parts) DP.disposeLayer(this.parts[id].layer);
   };
   /* where a named anchor is: the group to attach to and the position inside it (world units) */
@@ -652,26 +731,19 @@
     return {};
   };
 
-  /* speech bubble art is remembered, so a line that comes back (a movie shot, an undo) does not redraw. The newest 40 stay. */
-  var bubbleCache = {}, bubbleKeys = [];
   function bubblePrep(shape, text, color, tail) {
-    var key = [shape, text, color, tail].join('\u0001');
-    if (!bubbleCache[key]) {
-      bubbleCache[key] = DP.fontReady().then(function () { return DP.prepArt(DP.bubbleCanvas({ shape: shape, text: text, color: color, tail: tail })); });
-      bubbleKeys.push(key);
-      if (bubbleKeys.length > 40) delete bubbleCache[bubbleKeys.shift()];
-    }
-    return bubbleCache[key];
+    var key = ['bubble', shape, text, color, tail, DP.craft.on].join('\u0001');
+    return sharedPrep(key, function () { return DP.fontReady().then(function () { return DP.prepArt(DP.bubbleCanvas({ shape: shape, text: text, color: color, tail: tail })); }); });
   }
   var uploadsRef = {};
   /* art for something held or worn: returns a promise of {prep, aspect} */
   function artFor(rec) {
     var k = rec.kind;
-    if (k.indexOf('costume:') === 0) { var cs = DP.costumeInfo(k.slice(8)); return cs ? cachedPrep(A.costumes[cs.id]) : Promise.reject(new Error('no costume')); }
-    if (k.indexOf('symbol:') === 0) return A.symbols[k.slice(7)] ? cachedPrep(A.symbols[k.slice(7)]) : Promise.reject(new Error('no symbol'));
+    if (k.indexOf('costume:') === 0) { var cs = DP.costumeInfo(k.slice(8)); return cs ? cachedPrep(A.costumes[cs.id], { trim: true }) : Promise.reject(new Error('no costume')); }
+    if (k.indexOf('symbol:') === 0) return A.symbols[k.slice(7)] ? cachedPrep(A.symbols[k.slice(7)], { trim: true }) : Promise.reject(new Error('no symbol'));
     if (k.indexOf('upload:') === 0) {
       var up = uploadsRef[k.slice(7)]; if (!up) return Promise.reject(new Error('no upload'));
-      return loadImage(up.data).then(function (im) { return DP.prepArt(im); });
+      return uploadPrep(up.data);
     }
     if (k.indexOf('bubble:') === 0) {
       return bubblePrep(k.slice(7), rec.text, rec.color, rec.tail);
@@ -712,8 +784,8 @@
         emSig = sig; var seq = ++emSeq;
         if (emote) { emote.grp.parent && emote.grp.parent.remove(emote.grp); DP.disposeLayer(emote.layer); emote = null; }
         var ei = it.emote && DP.emoteInfo(it.emote.id);
-        if (ei) cachedPrep(ei.svg, { square: true }).then(function (prep) {
-          if (seq !== emSeq) return;
+        if (ei) cachedPrep(ei.svg, { square: true, trim: true }).then(function (prep) {
+          if (seq !== emSeq) { DP.releasePrep(prep); return; }
           var layer = DP.makeLayer(prep, 1, 1, { edgeZ: -0.004, backZ: -0.012, noWall: true });
           var g = new THREE.Group(); g.add(layer);
           (obj.puppet ? obj.puppet.body : tilt).add(g);
@@ -762,7 +834,7 @@
         list.forEach(function (rec, idx) {
           atts[rec.id] = { order: idx, grp: null };
           artFor(rec).then(function (prep) {
-            if (seq !== atSeq) return;
+            if (seq !== atSeq) { DP.releasePrep(prep); return; }
             var sz = attSize(rec, prep);
             var layer = DP.makeLayer(prep, 1, 1, { edgeZ: -0.004, backZ: -0.012, noWall: true });
             var g = new THREE.Group(); g.add(layer);
@@ -829,6 +901,7 @@
         syncAtts(it);
       };
       obj.dispose = function () {
+        emSeq++; atSeq++;    // anything still being drawn for this item is dropped when it arrives
         if (emote) DP.disposeLayer(emote.layer);
         Object.keys(atts).forEach(function (id) { if (atts[id].grp) DP.disposeLayer(atts[id].layer); });
         if (rod) { rod.material.dispose(); strMesh.material.dispose(); rod.geometry.dispose(); }
@@ -851,7 +924,7 @@
         tilt.add(pp.root);
         var th = (function () {   // thumbnail: whole puppet composited
           var c = document.createElement('canvas'); c.width = c.height = 128; var x = c.getContext('2d');
-          pp.def.parts.forEach(function (id) { x.drawImage(pp.parts[id].prep.art, 0, 0, 128, 128); });
+          pp.def.parts.forEach(function (id) { x.drawImage(pp.parts[id].prep.thumb, 0, 0, 128, 128); });
           return c.toDataURL('image/png');
         })();
         return finish(pp.S * 0.62, pp.S, true, pp, th);
@@ -871,13 +944,13 @@
       }
       tilt.add(layer);
       obj.layer = layer;
-      var th = DP.thumb(prep.art, 96);
+      var th = DP.thumb(prep.thumb, 96);
       return finish(cwd, ch, !info.big && !info.bubble, null, th);
     }
     if (info.upload) {
       var up = uploads && uploads[item.kind.slice(7)];
       if (!up) return Promise.reject(new Error('missing upload'));
-      return loadImage(up.data).then(function (im) { return DP.prepArt(im); }).then(fromPrep);
+      return uploadPrep(up.data).then(fromPrep);
     }
     if (info.bubble) {
       return bubblePrep(info.bubble, item.text, item.color, item.tail).then(fromPrep);
@@ -894,7 +967,6 @@
     return mask.a[y * mask.w + x] > 100;
   };
 
-  DP.prepStickerImage = function (svgOrImg) { return cachedPrep(svgOrImg, { noCraft: true }); };
   DP.rasterForSticker = function (svg, px) {
     var nat = svgSize(svg), a = nat.w / nat.h;
     var w = a >= 1 ? px : Math.round(px * a), h = a >= 1 ? Math.round(px / a) : px;
