@@ -2,6 +2,13 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-24: Photo mode uses far less memory and recovers after a crash
+
+- Photo mode crashed on iPhone ("A problem repeatedly occurred"). Every puppet part kept a full 1024 px sheet twice, once in the page and once on the graphics chip, so a full scene needed about 1.1 GB, and the autosave opened the same scene again on every reload.
+- `js/puppets.js`: puppet parts, emotes and worn things are trimmed to the drawn area at the same sharpness, the same drawing is shared by every item that shows it, and the page's own copy is let go once the graphics chip has it. `js/sets.js`: the backdrop strips let go of their copy too. The nine characters in hats and sweaters on the skyline went from about 1,135 MB to 156 MB, the starter scene from 296 MB to 80 MB.
+- After a crash the scene opens with smaller pictures for a week. If it crashes again right away, the scene is kept in the saved scenes as "Rescued scene" and the starter scene opens.
+- If the browser resets the graphics, the scene is drawn again by itself. Cache bumped to v28.
+
 ## 2026-12-19: Clean-up: Movie Maker retired, Shows moved to Episodes
 
 - `photo-mode/movie.html` is now a short page that says Movie Maker moved into Episodes. It has an Open Episodes link and a Download my saved movies button (`js/movie-retired.js`) that reads the old saved movies and recipes from this browser and saves them as one JSON file. The Movie Maker scripts and `css/movie.css` are removed.
