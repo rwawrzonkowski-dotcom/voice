@@ -3,7 +3,7 @@
    the orange Back tile and the empty gray cells), taps the tile with the long paper pointer, the word goes to the message bar and then the answer has its own animation:
    day (tear-off calendar), month (wall calendar flipping), year (odometer), weather (a window scene for each tile), temperature (thermometer), attendance (pocket chart).
    Word lists and tile colors are copied from the app screens. Everything is a pure function of the time, poses step on twos, and every clip begins and ends on the same
-   title card, so a loop joins cleanly. */
+   title card, so a loop joins cleanly. The whole check-in video (SK.ciWhole, SK.drawWhole, at the bottom) has a title card only at its start and end. */
 (function () {
   'use strict';
   var SK = window.SK, X = SK.A, ART = SK.CIART, INK = SK.INK, FONT = SK.FONT, PI = Math.PI, FPS = 12;
@@ -25,11 +25,28 @@
   SK.ciDefaults = function (d) {
     d = d || new Date();
     var m = d.getMonth(), w = (m === 11 || m <= 1) ? ['snowy', 28] : (m <= 4 ? ['rainy', 56] : (m <= 7 ? ['sunny', 82] : ['cloudy', 58]));
-    return { part: 'day', dow: d.getDay(), month: m, year: String(d.getFullYear()), weather: w[0], temp: String(w[1]), unit: 'F', name: '' };
+    var x = SK.ciWxDefaults(d, 'F');
+    return { part: 'day', dow: d.getDay(), month: m, year: String(d.getFullYear()), weather: w[0], temp: String(w[1]), unit: 'F', high: x.high, low: x.low, feels: x.feels, name: '' };
+  };
+  /* High, Low and Feels like for the season, in the asked unit */
+  SK.ciWxDefaults = function (d, unit) {
+    var m = (d || new Date()).getMonth(), v = (m === 11 || m <= 1) ? [34, 22, 18] : (m <= 4 ? [62, 45, 54] : (m <= 7 ? [86, 68, 88] : [62, 46, 55]));
+    if (unit === 'C') v = v.map(function (n) { return Math.round((n - 32) * 5 / 9); });
+    return { high: String(v[0]), low: String(v[1]), feels: String(v[2]) };
   };
   function nameOf(ci) { var n = String(ci.name || '').replace(/\s+/g, ' ').trim(); return n ? n.slice(0, 18) : 'Dibs'; }
   function tempVal(ci) { var v = parseInt(String(ci.temp).replace(/[^0-9-]/g, ''), 10); return isNaN(v) ? 0 : clamp(v, -99, 199); }
-  function tempClass(ci) { var v = tempVal(ci), F = ci.unit === 'C' ? v * 9 / 5 + 32 : v; return F >= 85 ? 'hot' : (F >= 65 ? 'warm' : (F >= 45 ? 'cool' : 'cold')); }
+  function classOf(v, unit) { var F = unit === 'C' ? v * 9 / 5 + 32 : v; return F >= 85 ? 'hot' : (F >= 65 ? 'warm' : (F >= 45 ? 'cool' : 'cold')); }
+  function tempClass(ci) { return classOf(tempVal(ci), ci.unit); }
+  /* the forecast card: a row for each of High, Low and Feels like that has a number in it */
+  function wxRows(ci) {
+    var out = [];
+    [['high', 'High'], ['low', 'Low'], ['feels', 'Feels like']].forEach(function (k) {
+      var v = parseInt(String(ci[k[0]] === undefined ? '' : ci[k[0]]).replace(/[^0-9-]/g, ''), 10);
+      if (!isNaN(v)) out.push({ id: k[0], label: k[1], value: clamp(v, -99, 199) });
+    });
+    return out;
+  }
   SK.ciTempClass = tempClass;
 
   function num10() { var o = [], i; for (i = 0; i < 10; i++) o.push({ label: String(i), color: BLUE, icon: '', big: true }); return o; }
@@ -46,6 +63,7 @@
       SK.CI_WEATHER.forEach(function (w) { m.tiles.push({ label: w[0], color: w[2], icon: w[1] }); });
       var wi = 0; SK.CI_WEATHER.forEach(function (w, k) { if (w[0] === ci.weather) wi = k; });
       m.taps.push({ tile: wi, text: SK.CI_WEATHER[wi][0] }); m.category = 'Weather'; m.weather = SK.CI_WEATHER[wi][0];
+      m.rows = wxRows(ci); m.rows.forEach(function (w) { if (w.id === 'feels') m.feelsClass = classOf(w.value, ci.unit); });
     } else if (part === 'year') {
       m.tiles = num10(); m.tiles.push({ label: 'year', color: BLUE, icon: 'cal', arg: 3 }); m.tiles.push({ label: String(ci.year), color: BLUE, icon: '', big: false });
       var ys = String(ci.year).replace(/[^0-9]/g, '').slice(0, 4) || '0', acc = '';
@@ -67,20 +85,31 @@
   /* ---------- timeline ---------- */
   var TS = 13, BEAT = 11, HOLD = 14, RLEN = { day: 42, month: 50, year: 22, weather: 56, temp: 44, attend: 44 }, CARD_HOLD = 6;
   function rs(m) { return TS + BEAT * m.taps.length; }
-  SK.ciFrames = function (m) { return rs(m) + RLEN[m.part] + HOLD + 4; };
+  /* the forecast card: it slides in at CARD_AT (after the window scene), a row pops in every ROW_BEAT, then the Feels like reaction */
+  var CARD_AT = 34, ROW_AT = 40, ROW_BEAT = 8;
+  function hasCard(m) { return !!(m.rows && m.rows.length); }
+  function rowAt(i) { return ROW_AT + ROW_BEAT * i; }
+  function feelsAt(m) { return rowAt(m.rows.length - 1) + 6; }
+  function rlen(m) { return hasCard(m) ? feelsAt(m) + (m.feelsClass ? 26 : 6) : RLEN[m.part]; }
+  SK.ciFrames = function (m) { return rs(m) + rlen(m) + HOLD + 4; };
   SK.ciDuration = function (m) { return SK.ciFrames(m) / FPS; };
   SK.ciGoodTime = function (m) { return (SK.ciFrames(m) - 4 - 6) / FPS; };
   function coverAt(f, N) { if (f <= CARD_HOLD - 1) return 1; if (f <= CARD_HOLD + 2) return 1 - (f - (CARD_HOLD - 1)) / 4; if (f >= N - 1) return 1; if (f >= N - 4) return (f - (N - 5)) / 4; return 0; }
 
   /* ---------- layout ---------- */
   var layoutCache = {};
-  SK.ciLayout = function (W, H) {
-    var key = W + 'x' + H; if (layoutCache[key]) return layoutCache[key];
+  SK.ciLayout = function (W, H, banner) {
+    var key = W + 'x' + H + (banner ? 'b' : ''); if (layoutCache[key]) return layoutCache[key];
     var portrait = H > W * 1.2, m = W * 0.03, s = W / 480, P, T, u, homeX, baseY, cols;
     if (portrait) {
       P = { x: m, y: m, w: W - 2 * m, h: H * 0.4 };
       T = { x: m, y: P.y + P.h + m * 0.8, w: W * 0.6, h: 0 }; T.h = H - T.y - m; cols = 4;
       var zw = W - (T.x + T.w) - m * 0.4; u = Math.min((zw + W * 0.05) / 88, (H - T.y) * 0.34 / 100); homeX = T.x + T.w + zw / 2 + W * 0.012;
+      if (banner) {   // the whole video: the question banner on top, the answer picture under it, the same size of character
+        var Bn = { x: m, y: m, w: W - 2 * m, h: H * 0.082 };
+        P = { x: m, y: Bn.y + Bn.h + m * 0.7, w: W - 2 * m, h: H * 0.355 };
+        T.y = P.y + P.h + m * 0.8; T.h = H - T.y - m;
+      }
     } else {
       T = { x: W * 0.5, y: m, w: W * 0.5 - m, h: H - 2 * m }; cols = 3;
       P = { x: m, y: m, w: T.x - 1.6 * m, h: H * 0.52 };
@@ -92,7 +121,7 @@
     var top = { x: ix, y: S.y + pad, w: iw, h: hb }, orow = { x: ix, y: top.y + hb + g, w: iw, h: ho };
     var gy = orow.y + ho + g * 1.4, gh = S.y + S.h - pad - gy, cw = (iw - (cols - 1) * g) / cols, need = Math.ceil(12 / cols) + 1;
     var rows = Math.max(need, Math.floor((gh + g) / (cw * 0.96 + g))), ch = Math.min(cw * 1.1, (gh - (rows - 1) * g) / rows);
-    var L = { W: W, H: H, portrait: portrait, s: s, m: m, P: P, T: T, S: S, top: top, orow: orow, cols: cols, rows: rows, cw: cw, ch: ch, g: g, gx: ix, gy: gy, u: u, homeX: homeX, baseY: baseY, side: portrait ? -1 : 1, lw: { fine: 1.4 * s, mid: 2 * s, heavy: 3 * s } };
+    var L = { W: W, H: H, portrait: portrait, s: s, m: m, P: P, T: T, S: S, top: top, orow: orow, cols: cols, rows: rows, cw: cw, ch: ch, g: g, gx: ix, gy: gy, u: u, homeX: homeX, baseY: baseY, banner: banner && portrait ? Bn : null, side: portrait ? -1 : 1, lw: { fine: 1.4 * s, mid: 2 * s, heavy: 3 * s } };
     L.cell = function (i) { return { x: L.gx + (i % cols) * (cw + g), y: L.gy + Math.floor(i / cols) * (ch + g), w: cw, h: ch }; };
     layoutCache[key] = L; return L;
   };
@@ -119,9 +148,11 @@
   /* ---------- the state of the whole picture at time t ---------- */
   SK.ciState = function (model, L, t, o) {
     o = o || {};
-    var N = SK.ciFrames(model), f = ((Math.floor(t * FPS + 1e-6) % N) + N) % N, part = model.part, look = o.look, def = look && look.def, R = rs(model), r = f - R, n = model.taps.length;
+    /* o.raw: no looping and no title card (the whole video runs a part past its own end while the next one comes in); o.idle: the frame that drives breathing and blinking */
+    var N = SK.ciFrames(model), f = Math.floor(t * FPS + 1e-6); if (!o.raw) f = ((f % N) + N) % N;
+    var idle = o.idle !== undefined ? o.idle : f, part = model.part, look = o.look, def = look && look.def, R = rs(model), r = f - R, n = model.taps.length;
     var D = newD(), press = {}, fly = null, msgN = 0, ring = null, rect = propRects(L), ci = model.ci, cur = f - TS < 0 ? -1 : Math.floor((f - TS) / BEAT);
-    var P = { L: L, model: model, f: f, N: N, r: r, cover: coverAt(f, N), press: press, fly: null, msg: '', ring: null, D: D, rect: rect, part: part, charX: L.homeX };
+    var P = { L: L, model: model, f: f, N: N, r: r, cover: o.raw ? 0 : coverAt(f, N), press: press, fly: null, msg: '', ring: null, D: D, rect: rect, part: part, charX: L.homeX };
     var wingBase = 0;
     // taps
     if (cur >= 0 && cur < n) {
@@ -136,6 +167,7 @@
     var done = cur < 0 ? 0 : Math.min(cur + (cur < n && (f - TS) - cur * BEAT >= 7 ? 1 : 0), n);
     if (cur >= 0 && cur < n && (f - TS) - cur * BEAT >= 7) { var ff = Math.min(1, ((f - TS) - cur * BEAT - 6) / 4); if (ff < 1) fly = { tile: model.taps[cur].tile, k: ff }; }
     P.fly = fly; P.msg = done ? model.taps[done - 1].text : '';
+    if (hasCard(model)) model.rows.forEach(function (w, i) { if (r >= rowAt(i)) { P.msg += ', ' + w.label.toLowerCase() + ' ' + w.value; P.wide = true; } });
     // the answer
     var A = P.A = { r: r };
     var happyEyes = false;
@@ -160,6 +192,19 @@
       if (r >= 2 && r < 18) { var a4 = hop(D, ((r - 2) / 8) % 1, 0.5); bothWings(D, def, 100 * a4.h + 10); if (a4.h > 0.45) happyEyes = true; }
     } else if (part === 'weather') {
       weatherReact(D, L, def, model.weather, r, o, A);
+      if (hasCard(model)) {
+        A.card = ease(clamp((r - CARD_AT) / 6, 0, 1));
+        A.rows = model.rows.map(function (w, i) { return clamp((r - rowAt(i)) / 5, 0, 1); });
+        var fr0 = feelsAt(model);
+        if (model.feelsClass && r >= fr0) {   // the body now answers to Feels like; what was put on for the weather (scarf, umbrella, glasses) stays on
+          var keep = { scarf: D.scarf, umbrella: D.umbrella, glasses: D.glasses }, fresh = newD(), k0;
+          for (k0 in fresh) D[k0] = fresh[k0]; D.happy = false;
+          D.umbrella = keep.umbrella; D.glasses = keep.glasses;
+          if (D.umbrella > 0) sideWing(D, L, def, 60 * D.umbrella);
+          tempReact(D, L, def, model.feelsClass, r - fr0 + 20, A);
+          D.scarf = D.scarf || keep.scarf;
+        }
+      }
     } else if (part === 'temp') {
       A.fill = ease(clamp((r - 2) / 24, 0, 1)); A.cls = model.cls; A.landed = r >= 26;
       tempReact(D, L, def, model.cls, r, A);
@@ -168,7 +213,7 @@
       if (r >= 14 && r < 40) { var w2 = Math.sin((r - 14) * 1.0); if (def && def.wings === 1) D.pose.wingA = 120 + 22 * w2; else if (def && def.wings === 2) { D.pose.wingB = 135 + 24 * w2; } D.pose.head = 6; D.pose.lean = 2 * Math.sin((r - 14) * 1.0 - 1.5); happyEyes = true; D.pose.hop = 0.1 * (Math.abs(Math.sin((r - 14) * 0.5))); }
     }
     // breathing when standing still
-    var b = X.breathOf((f % 24) / 24, 1); D.dy += 0.9 * b; D.sy *= 1 + 0.011 * b;
+    var b = X.breathOf((idle % 24) / 24, 1); D.dy += 0.9 * b; D.sy *= 1 + 0.011 * b;
     // eyes
     var ey = X.eyeNew();
     if (D.shape) ey.shape = D.shape;
@@ -178,10 +223,10 @@
     if (D.sad) { var sd = X.eyePreset('sad'), ks; for (ks in sd) ey[ks] = sd[ks]; }
     if (D.pdx !== null) { ey.pupilDX = D.pdx; ey.pupilDY = D.dyp; } else if (D.dyp) { ey.pupilDY = D.dyp; ey.pupilDX = 0; }
     var sc = X.base(); sc.pose = D.pose; sc.sx = D.sx; sc.sy = D.sy; sc.dy = D.dy; sc.jit = D.jit;
-    sc.eyes = X.finishEyes(ey, sc, (f % 32 >= 10 && f % 32 <= 12) ? [0.45, 0, 0.45][f % 32 - 10] : 1);
+    sc.eyes = X.finishEyes(ey, sc, o.blink !== undefined ? o.blink : ((idle % 32 >= 10 && idle % 32 <= 12) ? [0.45, 0, 0.45][idle % 32 - 10] : 1));
     if (D.aim) sc.aim = { x: D.aim.x, y: D.aim.y, k: D.aim.k, side: D.aim.side, long: true };
     if (D.glasses > 0) sc.glasses = D.glasses;
-    if (D.emote) sc.emote = { id: D.emote, k: 1, s: 1 + 0.05 * Math.sin(f * 0.7), y: 1.5 * Math.sin(f * 0.6 + 1.3) };
+    if (D.emote) sc.emote = { id: D.emote, k: 1, s: 1 + 0.05 * Math.sin(idle * 0.7), y: 1.5 * Math.sin(idle * 0.6 + 1.3) };
     P.scene = sc;
     return P;
   };
@@ -233,13 +278,17 @@
     var S = L.S, m = P.model, lw = L.lw, top = L.top, i;
     // the message bar and its six buttons
     var gap = L.g * 1.2, msgW = top.w * 0.34, bw = (top.w - msgW - gap * 6) / 6;
-    c.fillStyle = '#ffffff'; rr(c, top.x, top.y, msgW, top.h, top.h * 0.16); c.fill(); c.strokeStyle = '#6b7480'; c.lineWidth = Math.max(0.8, top.h * 0.03); c.stroke();
+    function bar(w) { c.fillStyle = '#ffffff'; rr(c, top.x, top.y, w, top.h, top.h * 0.16); c.fill(); c.strokeStyle = '#6b7480'; c.lineWidth = Math.max(0.8, top.h * 0.03); c.stroke(); }
+    var barW = msgW;
+    if (P.wide && P.msg) { c.font = '700 ' + top.h * 0.5 + 'px ' + FONT; var over = c.measureText(P.msg).width + top.h * 0.5 - msgW; if (over > 0) barW = msgW + Math.min(6, Math.ceil(over / (bw + gap))) * (bw + gap); }   // a long sentence: the message window stretches over whole buttons
+    bar(msgW);
     var btn = [['Close', '#b9e6d6', INK], ['Forms', '#e9c0a8', '#b0896a'], ['ABC', '#ffe08a', INK], ['Send', '#eacfb0', '#b6a08a'], ['Delete', '#ffd9a0', INK], ['Clear', '#ffb3b3', INK]];
     btn.forEach(function (b, k) { drawChromeButton(c, top.x + msgW + gap + k * (bw + gap), top.y, bw, top.h, b[1], b[0], b[2], top.h * 0.34); });
     // the words in the message bar
-    c.save(); rr(c, top.x, top.y, msgW, top.h, top.h * 0.16); c.clip();
+    if (barW > msgW) bar(barW);
+    c.save(); rr(c, top.x, top.y, barW, top.h, top.h * 0.16); c.clip();
     c.fillStyle = INK; c.textAlign = 'left'; c.textBaseline = 'middle';
-    if (P.msg) { c.font = '700 ' + top.h * 0.55 + 'px ' + FONT; var tw = c.measureText(P.msg).width, px = top.h * 0.55; while (tw > msgW - top.h * 0.5 && px > 6) { px -= 1; c.font = '700 ' + px + 'px ' + FONT; tw = c.measureText(P.msg).width; } c.fillText(P.msg, top.x + top.h * 0.25, top.y + top.h * 0.54); }
+    if (P.msg) { var fs0 = top.h * (P.wide ? 0.5 : 0.55); c.font = '700 ' + fs0 + 'px ' + FONT; var tw = c.measureText(P.msg).width, px = fs0; while (tw > barW - top.h * 0.5 + 0.5 && px > 6) { px -= 1; c.font = '700 ' + px + 'px ' + FONT; tw = c.measureText(P.msg).width; } c.fillText(P.msg, top.x + top.h * 0.25, top.y + top.h * 0.54); }
     else { c.fillStyle = '#a9a9b8'; c.font = '400 ' + top.h * 0.28 + 'px ' + FONT; c.textAlign = 'right'; c.textBaseline = 'alphabetic'; c.fillText('Learner 1', top.x + msgW - top.h * 0.2, top.y + top.h * 0.88); }
     c.restore();
     // the orange row: the gear, the word chips, the category, the camera
@@ -413,7 +462,7 @@
   }
 
   function drawWeatherProp(c, L, P) {
-    var Q = P.rect.win, A = P.A, lw = L.lw.mid, w = P.model.weather, r = Math.max(0, A.r), f = P.f, i, s = L.s;
+    var full = P.rect.win, slide = P.A.card || 0, Q = { x: full.x, y: full.y, w: full.w * (1 - 0.45 * slide), h: full.h }, A = P.A, lw = L.lw.mid, w = P.model.weather, r = Math.max(0, A.r), f = P.f, i, s = L.s;
     var sky = { sunny: '#9fd8f2', cloudy: '#b9d4e8', rainy: '#8fa7bd', snowy: '#cfe0ee', windy: '#cfe9f7', stormy: '#59627f', thunder: '#59627f', lightning: '#59627f', rainbow: '#bfe3f7', foggy: '#d5dae0', 'hot outside': '#ffcf8a', 'cold outside': '#cfe3f7' }[w];
     c.fillStyle = 'rgba(42,35,80,0.28)'; c.fillRect(Q.x + lw * 2, Q.y + lw * 2, Q.w, Q.h);
     c.save(); c.beginPath(); c.rect(Q.x, Q.y, Q.w, Q.h); c.clip();
@@ -437,7 +486,7 @@
     } else if (w === 'snowy') {
       ART.cloud(c, cx - Q.w * 0.15, Q.y + Q.h * 0.28, Q.h * 0.2, '#eef3f9', cl); ART.cloud(c, cx + Q.w * 0.25, Q.y + Q.h * 0.22, Q.h * 0.15, '#f7fafd', cl);
       ground('#ffffff');
-      if (r >= 3) for (i = 0; i < 16; i++) { var fy = Q.y + Q.h * 0.3 + ((r * Q.h * 0.022 + i * 41 * s) % (Q.h * 0.62)), fx = Q.x + Q.w * (0.06 + frac(i * 0.618) * 0.88) + Math.sin(r * 0.25 + i) * Q.w * 0.02; ART.flake(c, fx, fy, Q.h * (0.034 + (i % 3) * 0.008), '#ffffff', cl * 1.1); }
+      if (r >= 3) for (i = 0; i < 16; i++) { var fy = Q.y + Q.h * 0.3 + ((r * Q.h * 0.022 + frac(i * 0.7548 + 0.11) * Q.h * 0.62) % (Q.h * 0.62)), fx = Q.x + Q.w * (0.06 + frac(i * 0.618) * 0.88) + Math.sin(r * 0.25 + i) * Q.w * 0.02; ART.flake(c, fx, fy, Q.h * (0.034 + (i % 3) * 0.008), '#ffffff', cl * 1.1); }
     } else if (w === 'windy') {
       ground('#9fd98f');
       for (i = 0; i < 5; i++) { var sxp = Q.x + ((r * Q.w * 0.06 + i * Q.w * 0.31) % (Q.w * 1.3)) - Q.w * 0.1, syp = Q.y + Q.h * (0.14 + i * 0.15); c.strokeStyle = INK; c.lineWidth = cl * 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(sxp - Q.w * 0.18, syp); c.lineTo(sxp, syp); c.arc(sxp, syp - Q.h * 0.035, Q.h * 0.035, PI / 2, -PI * 0.6, true); c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = cl * 3; c.beginPath(); c.moveTo(sxp - Q.w * 0.18, syp); c.lineTo(sxp, syp); c.arc(sxp, syp - Q.h * 0.035, Q.h * 0.035, PI / 2, -PI * 0.6, true); c.stroke(); }
@@ -455,7 +504,7 @@
       if (w === 'thunder' && r < 2) { /* a still cloud */ }
     } else if (w === 'rainbow') {
       ground('#9fd98f');
-      var cols2 = ['#e4002b', '#f2903f', '#ffd84a', '#5fc06a', '#4a8fe0', '#8a5fd0'], sweep = PI + PI * ease(clamp((r - 3) / 18, 0, 1)), rx = cx, ry = gnd, R0 = Q.h * 0.74, bw = Q.h * 0.075;
+      var cols2 = ['#e4002b', '#f2903f', '#ffd84a', '#5fc06a', '#4a8fe0', '#8a5fd0'], sweep = PI + PI * ease(clamp((r - 3) / 18, 0, 1)), rx = cx, ry = gnd, R0 = slide ? lerp(Q.h * 0.74, Math.min(Q.h * 0.74, Q.w * 0.47), slide) : Q.h * 0.74, bw = R0 * 0.1;
       if (r >= 3) for (i = 0; i < cols2.length; i++) { c.beginPath(); c.arc(rx, ry, R0 - i * bw, PI, sweep); c.strokeStyle = INK; c.lineWidth = bw + cl * 1.6; c.lineCap = 'butt'; c.stroke(); }
       if (r >= 3) for (i = 0; i < cols2.length; i++) { c.beginPath(); c.arc(rx, ry, R0 - i * bw, PI, sweep); c.strokeStyle = cols2[i]; c.lineWidth = bw; c.stroke(); }
       var cp = X.outBack(clamp((r - 16) / 6, 0, 1)); if (r >= 16) { ART.cloud(c, rx - R0 - bw * 0.3, gnd + Q.h * 0.02, Q.h * 0.12 * cp, '#ffffff', cl); ART.cloud(c, rx + R0 - bw * 2, gnd + Q.h * 0.02, Q.h * 0.12 * cp, '#ffffff', cl); }
@@ -471,6 +520,27 @@
     }
     c.restore();
     c.strokeStyle = INK; c.lineWidth = lw * 1.4; c.strokeRect(Q.x, Q.y, Q.w, Q.h);
+    if (slide > 0) drawForecast(c, L, P, full);
+  }
+  /* the paper forecast card beside the window: a row for each number, popping in one at a time */
+  function drawForecast(c, L, P, full) {
+    var lw = L.lw.mid, rows = P.model.rows, k = P.A.card, w = full.w * 0.42, x = lerp(L.W + 8 * L.s, full.x + full.w - w, k), y = full.y, h = full.h * (L.portrait ? 1 : 0.74), i;   // square: stay above the umbrella and the hops
+    c.fillStyle = 'rgba(42,35,80,0.28)'; rr(c, x + lw * 2, y + lw * 2, w, h, w * 0.06); c.fill();
+    c.fillStyle = '#c99a63'; rr(c, x, y, w, h, w * 0.06); c.fill(); c.strokeStyle = INK; c.lineWidth = lw * 1.3; c.stroke();
+    var pad = w * 0.045, rh = (h - pad * 4) / 3, y0 = y + (h - rows.length * rh - (rows.length - 1) * pad) / 2;
+    for (i = 0; i < rows.length; i++) {
+      var p = P.A.rows[i]; if (p <= 0) continue;
+      var row = rows[i], ry = y0 + i * (rh + pad), rx = x + pad, rw = w - 2 * pad, sc = Math.max(0.05, X.outBack(p));
+      c.save(); c.translate(rx + rw / 2, ry + rh / 2); c.scale(sc, sc); c.translate(-rw / 2, -rh / 2);
+      c.fillStyle = 'rgba(42,35,80,0.28)'; rr(c, lw * 1.4, lw * 1.4, rw, rh, rh * 0.12); c.fill();
+      c.fillStyle = '#fffdf8'; rr(c, 0, 0, rw, rh, rh * 0.12); c.fill(); c.strokeStyle = INK; c.lineWidth = lw; c.stroke();
+      var is = Math.min(rh * 0.92, rw * 0.36); ART.icon(c, 'wx-' + row.id, rw * 0.02, (rh - is) / 2, is);
+      var tx = (is + rw * 0.03 + rw) / 2, tw = rw - is - rw * 0.07;
+      c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle';
+      ART.fitText(c, row.value + '°', tx, rh * 0.4, tw, rh * 0.56);
+      ART.fitText(c, row.label, tx, rh * 0.8, tw, rh * 0.2);
+      c.restore();
+    }
   }
 
   /* Dibs's own props: sunglasses on the face, an umbrella, a fan, breath puffs, confetti, and the scarf */
@@ -536,15 +606,19 @@
     c.restore();
   }
 
-  /* draws one picture of the check-in. looks = {plain, scarf} */
-  SK.drawCheckin = function (cv, W, H, looks, P, st) {
-    var c = cv.getContext('2d'), L = P.L, part = P.part, look = (P.A && P.scarfOn(looks)) ? (looks.scarf || looks.plain) : looks.plain;
-    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
-    var tr = st.backdrop === 'none';
-    if (!tr) SK.drawBackdrop(c, W, H, st.backdrop || 'classroom', { bare: true });
+  function drawProp(c, L, P) {
+    var part = P.part;
     c.save();
     if (part === 'day') drawDayProp(c, L, P); else if (part === 'month') drawMonthProp(c, L, P); else if (part === 'year') drawYearProp(c, L, P); else if (part === 'weather') drawWeatherProp(c, L, P); else if (part === 'temp') drawThermoProp(c, L, P); else drawPocketProp(c, L, P);
     c.restore();
+  }
+  /* draws one picture of the check-in. looks = {plain, scarf} */
+  SK.drawCheckin = function (cv, W, H, looks, P, st) {
+    var c = cv.getContext('2d'), L = P.L, look = (P.A && P.scarfOn(looks)) ? (looks.scarf || looks.plain) : looks.plain;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+    var tr = st.backdrop === 'none';
+    if (!tr) SK.drawBackdrop(c, W, H, st.backdrop || 'classroom', { bare: true });
+    drawProp(c, L, P);
     drawTablet(c, L, P, st);
     if (P.D.confetti >= 0) drawConfetti(c, W, H, P.D.confetti, L.s);
     if (look) SK.drawModel(c, W, H, look, P.scene, P.charX, L.baseY, L.u, st);
@@ -553,9 +627,132 @@
     if (look && P.D.puffs) drawPuffs(c, L, look, P, P.A.r);
     if (!tr) drawCard(c, L, P);
   };
+
   /* handles for the Segments mode (js/sk-seg.js); the check-in itself is unchanged */
   SK.ciKit = { newD: newD, sideWing: sideWing, bothWings: bothWings, hop: hop, drawVTile: drawVTile, drawTablet: drawTablet, drawConfetti: drawConfetti, drawChrome: drawChrome, drawUmbrella: drawUmbrella, drawFan: drawFan, drawPuffs: drawPuffs, TS: TS, BEAT: BEAT };
   // which look to draw: the scarf one once it is put on
   var ciState0 = SK.ciState;
   SK.ciState = function (model, L, t, o) { var P = ciState0(model, L, t, o); P.scarfOn = function (looks) { return !!(P.D.scarf && looks && looks.scarf); }; return P; };
+
+  /* ---------- the whole check-in video ----------
+     One title card at the start and one at the end. In between, the backdrop and the character stay put: the question slides across a paper banner,
+     the tablet stays and only its screen dissolves to the next page, the last answer's picture slides out while the next one slides in,
+     and the character looks over at the board. Times are counted in 12ths of a second; the slides and dissolves move on every video frame,
+     the poses still step 12 a second. */
+  var W_HOLD = 14, W_ROLL = 6, W_TR = 7, W_END = 12, W_LEAD = 2;
+  SK.ciWhole = function (models) {
+    var at = W_HOLD + W_ROLL, segs = models.map(function (m, i) {
+      var a = TS - W_LEAD, b = rs(m) + rlen(m) + W_END, sg = { m: m, a: a, b: b, at: at };
+      at += b - a + (i < models.length - 1 ? W_TR : 0); return sg;
+    });
+    return { segs: segs, outro: at, frames: at + W_ROLL + W_HOLD, seconds: (at + W_ROLL + W_HOLD) / FPS };
+  };
+  /* what is on screen at time t (seconds): {i: part, tr: null or 0..1 through the change to the next part, cover: the title card, moving: redraw every video frame} */
+  function wholeAt(plan, t) {
+    var g = clamp(t * FPS, 0, plan.frames - 0.001), i = 0, segs = plan.segs, tr = null, cover = 0;
+    while (i < segs.length - 1 && g >= segs[i + 1].at) i++;
+    var end = segs[i].at + (segs[i].b - segs[i].a);
+    if (i < segs.length - 1 && g >= end) tr = clamp((g - end) / W_TR, 0, 1);
+    if (g < W_HOLD) cover = 1; else if (g < W_HOLD + W_ROLL) cover = 1 - ease((g - W_HOLD) / W_ROLL);
+    else if (g >= plan.outro + W_ROLL) cover = 1; else if (g >= plan.outro) cover = ease((g - plan.outro) / W_ROLL);
+    return { g: g, i: i, tr: tr, cover: cover, moving: tr !== null || (cover > 0 && cover < 1) };
+  }
+  SK.ciWholeKey = function (plan, t) { var a = wholeAt(plan, t); return a.moving ? 't' + t.toFixed(4) : 'f' + Math.floor(a.g + 1e-6); };
+
+  function drawTitle(c, L, ci, cover, reduced) {
+    if (cover <= 0) return;
+    var W = L.W, H = L.H, lw = L.lw, d = dateInfo(ci, 0).d;
+    c.save();
+    if (reduced) c.globalAlpha = cover; else c.translate(0, -(1 - cover) * H);
+    c.fillStyle = 'rgba(42,35,80,0.3)'; c.fillRect(0, H, W, 6 * L.s);
+    c.fillStyle = '#fbf6ea'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#c99a63'; c.fillRect(0, H - 9 * L.s, W, 9 * L.s); c.fillStyle = INK; c.fillRect(0, H - 3 * L.s, W, 3 * L.s);
+    var ts = Math.min(W * 0.4, H * 0.22); drawVTile(c, { label: 'today', color: BLUE, icon: 'today' }, W / 2 - ts / 2, H * 0.3 - ts * 0.3, ts, ts, 0, { mid: lw.mid * 1.4, heavy: lw.heavy * 1.4, drop: 2.2 * L.s });
+    c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle';
+    ART.fitText(c, 'Morning', W / 2, H * 0.53, W * 0.86, W * 0.13);
+    ART.fitText(c, 'check-in', W / 2, H * 0.53 + W * 0.15, W * 0.86, W * 0.13);
+    ART.fitText(c, ART.DAYS[d.getDay()] + ', ' + SK.CI_MONTHS[d.getMonth()] + ' ' + d.getDate(), W / 2, H * 0.53 + W * 0.33, W * 0.86, W * 0.065);
+    c.restore();
+  }
+  function drawBanner(c, L, text, dx, alpha) {
+    var B = L.banner, lw = L.lw.mid;
+    c.save(); c.translate(dx, 0); c.globalAlpha = alpha;
+    c.fillStyle = 'rgba(42,35,80,0.28)'; rr(c, B.x + lw * 2.4, B.y + lw * 2.4, B.w, B.h, B.h * 0.16); c.fill();
+    c.fillStyle = '#c99a63'; rr(c, B.x + lw, B.y + lw, B.w, B.h, B.h * 0.16); c.fill();
+    c.fillStyle = '#fbf6ea'; rr(c, B.x, B.y, B.w, B.h, B.h * 0.16); c.fill(); c.strokeStyle = INK; c.lineWidth = lw * 1.3; c.stroke();
+    c.fillStyle = INK; c.textAlign = 'center'; c.textBaseline = 'middle'; ART.fitText(c, text, B.x + B.w / 2, B.y + B.h * 0.53, B.w * 0.9, B.h * 0.46);
+    c.restore();
+  }
+  /* the character and what goes with it (glasses are in the scene; the umbrella, fan, breath puffs and scarf are separate pieces) */
+  function drawActor(c, W, H, L, looks, fig, st) {
+    var look = looks.plain; if (!look) return;
+    if (fig.scarf >= 0.999 && looks.scarf) look = looks.scarf;
+    SK.drawModel(c, W, H, look, fig.scene, fig.P.charX, L.baseY, L.u, st);
+    if (fig.scarf > 0 && fig.scarf < 0.999 && looks.scarf) {   // the scarf comes off (or goes on) softly
+      var sv = SK.workCanvas('ciscarf' + W + 'x' + H, W, H); SK.drawModel(sv.getContext('2d'), W, H, looks.scarf, fig.scene, fig.P.charX, L.baseY, L.u, st);
+      c.save(); c.globalAlpha = fig.scarf; c.drawImage(sv, 0, 0); c.restore();
+    }
+    if (fig.umbrella > 0) drawUmbrella(c, L, look, fig.P, fig.umbrella);
+    if (fig.fan > 0) { c.save(); c.globalAlpha = fig.fan; drawFan(c, L, look, fig.P, fig.r); c.restore(); }
+    if (fig.puffs > 0) { c.save(); c.globalAlpha = fig.puffs; drawPuffs(c, L, look, fig.P, fig.r); c.restore(); }
+  }
+  function figure(P) { return { P: P, scene: P.scene, scarf: P.D.scarf ? 1 : 0, umbrella: P.D.umbrella, fan: P.D.fan ? 1 : 0, puffs: P.D.puffs ? 1 : 0, r: P.A.r }; }
+  /* from the end of one answer to the start of the next: the pose eases over, and the character takes a small look at the board on the way */
+  function between(a, b, k, L, reduced) {
+    var sc = X.base(), e = ease(k), look = reduced ? 0 : Math.sin(k * PI), key, sa = a.scene, sb = b.scene;
+    for (key in sa.pose) sc.pose[key] = lerp(sa.pose[key], sb.pose[key] || 0, e);
+    sc.sx = lerp(sa.sx, sb.sx, e); sc.sy = lerp(sa.sy, sb.sy, e); sc.dy = lerp(sa.dy, sb.dy, e); sc.jit = lerp(sa.jit, 0, Math.min(1, k * 2));
+    sc.pose.head += -6 * look * (L.side < 0 ? 1 : -1); sc.pose.lean += 2.5 * look * L.side; if (look > 0.4) sc.pose.look = L.side;
+    var eyes = {}, src = k < 0.5 ? sa.eyes : sb.eyes; for (key in src) eyes[key] = src[key];
+    if (look > 0.4) { eyes.pupilDX = L.side * 0.8; eyes.pupilDY = -0.35; }
+    sc.eyes = eyes;
+    if (sa.glasses && k < 0.7) sc.glasses = sa.glasses * (1 - ease(k / 0.7));
+    if (sa.emote && k < 0.5) sc.emote = { id: sa.emote.id, k: 1, s: sa.emote.s * (1 - ease(k * 2) * 0.9), y: sa.emote.y };
+    var A = figure(a), B = figure(b), out = 1 - ease(clamp(k / 0.6, 0, 1));
+    return { P: a, scene: sc, scarf: lerp(A.scarf, B.scarf, e), umbrella: A.umbrella * out, fan: A.fan * out, puffs: A.puffs * out, r: A.r };
+  }
+  /* one picture of the whole video at time t. looks = {plain, scarf}. o.reduced: no slides or rolls, only soft fades */
+  SK.drawWhole = function (cv, W, H, looks, plan, t, st, o) {
+    o = o || {};
+    var c = cv.getContext('2d'), L = SK.ciLayout(W, H, true), w = wholeAt(plan, t), sg = plan.segs[w.i], idle = Math.floor(w.g + 1e-6), reduced = !!o.reduced;
+    function state(s, frame, blink) { return SK.ciState(s.m, L, (frame + 0.02) / FPS, { look: looks.plain && { def: looks.plain.def }, raw: true, idle: idle, blink: blink }); }
+    var frame = Math.min(sg.b - 1, sg.a + Math.max(0, idle - sg.at)), P, nx = null, fig;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+    SK.drawBackdrop(c, W, H, st.backdrop || 'classroom', { bare: true });
+    if (w.tr === null) {
+      P = state(sg, frame); fig = figure(P);
+      drawProp(c, L, P);
+      drawBanner(c, L, sg.m.question, 0, 1);
+      drawTablet(c, L, P, st);
+      if (P.D.confetti >= 0) drawConfetti(c, W, H, P.D.confetti, L.s);
+    } else {
+      var k = w.tr, sec = k * W_TR / FPS, next = plan.segs[w.i + 1], end = sg.at + sg.b - sg.a;
+      var step = clamp((idle - Math.round(end) + 1) / W_TR, 0, 1), blink = step > 0.3 && step < 0.72 ? (step > 0.4 && step < 0.6 ? 0 : 0.45) : undefined;
+      var moving = state(sg, sg.b + (idle - Math.round(end)));   // the old picture keeps moving while it leaves
+      P = state(sg, sg.b - 1, blink); nx = state(next, next.a, blink);
+      // the pictures: the old one slides off and fades, the new one comes in over it
+      var tot = W_TR / FPS, out = ease(clamp(sec / (tot * 0.7), 0, 1)), inn = ease(clamp((sec - tot * 0.3) / (tot * 0.7), 0, 1)), far = reduced ? 0 : L.P.w * 0.4;
+      var piece = function (name, state1, dx, alpha) {
+        if (alpha <= 0.005) return;
+        var wc = SK.workCanvas(name + W + 'x' + H, W, H); drawProp(wc.getContext('2d'), L, state1);
+        c.save(); c.globalAlpha = alpha; c.drawImage(wc, dx, 0); c.restore();
+      };
+      piece('ciold', moving, -far * out, 1 - out);
+      piece('cinew', nx, far * (1 - inn), inn);
+      var b = ease(clamp(sec / 0.5, 0, 1));
+      if (reduced) { drawBanner(c, L, sg.m.question, 0, 1 - b); drawBanner(c, L, next.m.question, 0, b); }
+      else { drawBanner(c, L, sg.m.question, -b * W, 1); drawBanner(c, L, next.m.question, (1 - b) * W, 1); }
+      // the tablet stays; its new page dissolves in over the old one
+      drawTablet(c, L, P, st);
+      var mix = ease(clamp((sec - 0.14) / 0.3, 0, 1));
+      if (mix > 0) {
+        var tv = SK.workCanvas('cipage' + W + 'x' + H, W, H), tc = tv.getContext('2d'), S = L.S;
+        tc.save(); rr(tc, S.x, S.y, S.w, S.h, L.W * 0.02); tc.clip(); tc.fillStyle = PAGE; tc.fillRect(S.x, S.y, S.w, S.h); drawChrome(tc, L, nx); tc.restore();
+        c.save(); c.globalAlpha = mix; c.drawImage(tv, 0, 0); c.restore();
+      }
+      fig = between(P, nx, step, L, reduced);
+    }
+    drawActor(c, W, H, L, looks, fig, st);
+    drawTitle(c, L, sg.m.ci, w.cover, reduced);
+  };
 })();

@@ -82,6 +82,18 @@
   ICONS.hot = function (c) { sun(c, 28, 30, 10, 0, 2.6); thermo(c, 66, 14, 52, 16, '#e4002b', 0.8, 4); };
   ICONS.cold = function (c) { flake(c, 28, 32, 13, '#6cb8f0', 3); thermo(c, 66, 14, 52, 16, '#3b8fd9', 0.35, 4); };
   ICONS.snowy = function (c) { cloud(c, 50, 54, 24, '#e9eff7', 4); [[30, 74], [50, 80], [70, 74]].forEach(function (p) { flake(c, p[0], p[1], 6, '#ffffff', 2.4); }); };
+  /* the forecast card: a thermometer with an up or a down arrow, and a person beside a thermometer */
+  function arrow(c, x, y, up, fill) {   // a block arrow, middle at x, y
+    var d = up ? 1 : -1;
+    c.beginPath(); c.moveTo(x, y - 30 * d); c.lineTo(x + 20, y - 4 * d); c.lineTo(x + 8, y - 4 * d); c.lineTo(x + 8, y + 28 * d); c.lineTo(x - 8, y + 28 * d); c.lineTo(x - 8, y - 4 * d); c.lineTo(x - 20, y - 4 * d); c.closePath(); shape(c, fill, 4);
+  }
+  ICONS['wx-high'] = function (c) { thermo(c, 28, 10, 60, 18, '#e4002b', 0.85, 4); arrow(c, 70, 50, true, '#e4002b'); };
+  ICONS['wx-low'] = function (c) { thermo(c, 28, 10, 60, 18, '#3b8fd9', 0.28, 4); arrow(c, 70, 50, false, '#3b8fd9'); };
+  ICONS['wx-feels'] = function (c) {
+    c.beginPath(); c.arc(30, 30, 15, 0, 6.2832); shape(c, '#ffe6d4', 4);
+    c.beginPath(); c.moveTo(8, 90); c.lineTo(8, 70); c.quadraticCurveTo(8, 50, 30, 50); c.quadraticCurveTo(52, 50, 52, 70); c.lineTo(52, 90); c.closePath(); shape(c, '#5fb8a0', 4);
+    thermo(c, 76, 12, 58, 17, '#f2903f', 0.55, 4);
+  };
   ICONS.check = function (c) { c.beginPath(); c.moveTo(18, 54); c.lineTo(40, 76); c.lineTo(84, 24); c.lineTo(72, 14); c.lineTo(40, 52); c.lineTo(28, 42); c.closePath(); shape(c, '#4cb860', 4); };
   ICONS.back = function (c) { c.strokeStyle = INK; c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(82, 50); c.lineTo(20, 50); c.moveTo(42, 28); c.lineTo(20, 50); c.lineTo(42, 72); c.stroke(); };
   ICONS.gear = function (c) { c.fillStyle = '#b8681f'; c.beginPath(); for (var i = 0; i < 16; i++) { var a = i / 16 * 6.2832, r = i % 2 ? 34 : 46; c.lineTo(50 + Math.cos(a) * r, 50 + Math.sin(a) * r); } c.closePath(); c.fill(); c.fillStyle = '#e8923a'; c.beginPath(); c.arc(50, 50, 14, 0, 6.2832); c.fill(); };
