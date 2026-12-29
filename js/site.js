@@ -16,10 +16,10 @@
   // Only the page-not-found page sets data-root ("/voice/"): it can be served at any depth, so its links start from the site root.
   var ROOT = (document.body && document.body.getAttribute('data-root')) || '';
   if (ROOT) here = '404.html';
-  // Menu: Get started, Features, Learn (a group of three pages), For clinicians, then the Open button.
+  // Menu: Get started, Features, Learn (a group of four pages), For clinicians, then the Open button.
   // About and Privacy live in the footer. The third value names the little drawing beside each item.
   var NAV_A = [['get-started.html', 'Get started', 'start'], ['features.html', 'Features', 'features']];
-  var LEARN = [['videos.html', 'Videos and guides', 'film'], ['faq.html', 'Questions', 'ask'], ['games.html', 'Practice games', 'maze']];
+  var LEARN = [['videos.html', 'Videos and guides', 'film'], ['faq.html', 'Questions', 'ask'], ['games.html', 'Practice games', 'maze'], ['daily-sheet.html', 'Today’s sheet', 'sheet']];
   var NAV_B = [['clinicians.html', 'For clinicians', 'clip']];
   // One hidden sentence per page.
   var SENTENCES = {
@@ -79,6 +79,8 @@
     ask: '<path d="M7 6h26a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H19l-7 6v-6H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3Z" fill="#e0d0f3"/><path d="M15.5 13.5a4.5 4.5 0 1 1 6.4 4.1c-1.3.7-1.9 1.4-1.9 2.9" fill="none"/><circle cx="20" cy="24.2" r="1.2" fill="#2a2350" stroke="none"/>',
     // A tiny maze corner with a hot dog stand awning
     maze: '<rect x="4" y="5" width="32" height="30" rx="3" fill="#c6e0f7"/><path d="M4 15h14v8M18 15V9M26 9v10h10M11 23v12" fill="none" stroke-width="2.6"/><path d="M22 25h14l1.5 4.5h-17z" fill="#f9cddd"/><path d="M26.7 25l-.6 4.5M31.3 25l.6 4.5" fill="none" stroke-width="1.6"/><rect x="23" y="29.5" width="12" height="5.5" fill="#fddcb2"/>',
+    // A printed page with a sun and three lines
+    sheet: '<rect x="8" y="4" width="24" height="32" rx="2.5" fill="#fffdf8"/><circle cx="15.5" cy="12.5" r="3.8" fill="#ffd84a"/><path d="M22.5 11h6M22.5 15h4M12.5 22h15M12.5 26.5h15M12.5 31h9" fill="none" stroke-width="1.8"/>',
     // A clipboard with a data sheet
     clip: '<rect x="7" y="6" width="26" height="30" rx="3" fill="#fddcb2"/><rect x="11" y="11" width="18" height="21" rx="1.5" fill="#fffdf8"/><rect x="14" y="3" width="12" height="7" rx="2" fill="#d9d4ea"/><path d="M14 15h12M14 19h7" fill="none" stroke-width="1.6"/><path d="M14 29l4-4 3.5 2 5.5-6" fill="none" stroke-width="1.8"/>'
   };
@@ -106,7 +108,7 @@
     });
 
     // Learn is a disclosure button. On a computer it opens a small panel on click; on a phone the Menu button opens
-    // a full-width panel and Learn's three pages sit indented inside it. Escape closes and returns focus to the button.
+    // a full-width panel and Learn's four pages sit indented inside it. Escape closes and returns focus to the button.
     var nav = bar.querySelector('nav'), menu = document.getElementById('site-menu'), mbtn = document.getElementById('menu-btn');
     var lbtn = document.getElementById('learn-btn'), lpan = document.getElementById('learn-panel'), grp = lbtn.parentNode, egg = document.getElementById('bar-egg');
     var mq = window.matchMedia ? window.matchMedia('(max-width: 820px)') : { matches: false };

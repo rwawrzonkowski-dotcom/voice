@@ -8,7 +8,8 @@ Plain HTML, CSS and JavaScript. There is no build step and nothing is loaded fro
 
 | File or folder | What it is |
 |---|---|
-| `index.html`, `get-started.html`, `features.html`, `videos.html`, `clinicians.html`, `privacy.html`, `about.html` | The seven pages |
+| `index.html`, `get-started.html`, `features.html`, `videos.html`, `clinicians.html`, `privacy.html`, `about.html` | The main pages |
+| `daily-sheet.html` | Today’s sheet: the printable daily check-in (`js/daily-sheet.js`, pictures from `photo-mode/js/sk-ci-art.js`) |
 | `js/config.js` | **Edit this first.** App link, donation link, contact email, LBA state and license number. Only https links and plain email addresses are accepted. |
 | `js/site.js` | Top bar, footer, hidden words, copy-link buttons (shared by every page) |
 | `js/home.js`, `js/steps.js`, `js/fade.js` | Home demos, Get started steps, clinician fading demo |

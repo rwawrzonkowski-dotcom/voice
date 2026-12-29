@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Today’s sheet: a printable V.O.I.C.E. check-in page</title>
+<meta name="description" content="Print a one-page check-in sheet for today: day, month, year, weather, temperature and who is here. Three levels. Nothing is saved or sent.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="V.O.I.C.E.">
+<meta property="og:title" content="Today’s sheet: a printable V.O.I.C.E. check-in page">
+<meta property="og:description" content="Print a one-page check-in sheet for today: day, month, year, weather, temperature and who is here. Three levels. Nothing is saved or sent.">
+<meta property="og:url" content="https://rwawrzonkowski-dotcom.github.io/voice/daily-sheet.html">
+<meta property="og:image" content="https://rwawrzonkowski-dotcom.github.io/voice/img/og-card.png?v=20261201a">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="V.O.I.C.E., a free talker (AAC) app for the iPad, with six word tiles and Dibs the pigeon.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="index, follow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="img/logo/voice-icon.svg?v=20261127c" type="image/svg+xml">
+<link rel="icon" href="img/icons/icon-192.png?v=20261127c">
+<link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png?v=20261127c">
+<link rel="stylesheet" href="css/site.css?v=20261201a">
+<link rel="stylesheet" href="css/pages.css?v=20261201a">
+<link rel="stylesheet" href="css/daily-sheet.css?v=20261229a">
+</head>
+<body class="th-standard">
+<a class="skip" href="#main">Skip to the main content</a>
+<header id="site-bar"><noscript><nav class="wrap"><a href="index.html">V.O.I.C.E.</a> <a href="get-started.html">Get started</a> <a href="features.html">Features</a> <a href="videos.html">Videos and guides</a> <a href="faq.html">Questions</a> <a href="games.html">Practice games</a> <a href="daily-sheet.html">Today’s sheet</a> <a href="clinicians.html">For clinicians</a> <a href="https://rwawrzonkowski-dotcom.github.io/AAC-App/">Open V.O.I.C.E.</a></nav></noscript></header>
+
+<main id="main">
+<div class="pagehead"><div class="wrap">
+  <h1>Today’s sheet</h1>
+  <p>One page to go along with the morning check-in: day, month, year, weather, temperature and who is here. Pick a level and print it.</p>
+</div></div>
+
+<div class="wrap sec">
+  <noscript><p class="note">This page needs JavaScript to make the sheet. Nothing is sent anywhere.</p></noscript>
+  <div class="ds-layout" id="ds-app" hidden>
+    <form class="ds-form" id="ds-form" autocomplete="off">
+      <fieldset class="ds-set">
+        <legend>Level</legend>
+        <div class="ds-levels" id="ds-levels">
+          <button type="button" class="look" data-level="1" aria-pressed="false"><strong>Match</strong>Find the picture that is the same.</button>
+          <button type="button" class="look" data-level="2" aria-pressed="true"><strong>Circle</strong>Pick the answer from a few choices.</button>
+          <button type="button" class="look" data-level="3" aria-pressed="false"><strong>Trace and write</strong>Trace the word, then write it.</button>
+        </div>
+      </fieldset>
+      <div class="ds-print"><button type="submit" class="btn solid" id="ds-print">Print the sheet</button>
+        <p class="small">To keep a copy, choose “Save as PDF” in the print window.</p></div>
+
+      <h2 class="ds-h">Add today’s details</h2>
+      <p class="small">All of these are optional. Anything left empty becomes a blank for the child to fill in.</p>
+      <fieldset class="ds-set">
+        <legend>Weather</legend>
+        <div class="ds-weather" id="ds-weather"></div>
+      </fieldset>
+      <fieldset class="ds-set">
+        <legend>Temperature</legend>
+        <div class="ds-temps">
+          <label>Now<input type="text" inputmode="text" maxlength="4" id="ds-now"></label>
+          <label>High<input type="text" inputmode="text" maxlength="4" id="ds-high"></label>
+          <label>Low<input type="text" inputmode="text" maxlength="4" id="ds-low"></label>
+          <label>Feels like<input type="text" inputmode="text" maxlength="4" id="ds-feels"></label>
+        </div>
+        <div class="seg" role="group" aria-label="Temperature unit" id="ds-unit">
+          <button type="button" class="pill" data-unit="F" aria-pressed="true">°F</button>
+          <button type="button" class="pill" data-unit="C" aria-pressed="false">°C</button>
+        </div>
+      </fieldset>
+      <div class="ds-two">
+        <label class="ds-field">Child’s name<input type="text" id="ds-name" maxlength="18" spellcheck="false"></label>
+        <label class="ds-field">Date<input type="date" id="ds-date"></label>
+      </div>
+      <p class="small">The name stays on this page. It is not saved or sent, and it is gone when you close the page.</p>
+    </form>
+    <div class="ds-preview">
+      <h2 class="sr">Preview of the sheet</h2>
+      <div class="ds-page" id="ds-page"></div>
+    </div>
+  </div>
+</div>
+</main>
+
+<footer id="site-foot"><div class="wrap"><noscript>V.O.I.C.E. (Variable Output for Individualized Communication and Expression). Free AAC by Richard Wawrzonkowski, M.S., LBA, BCBA. Universal Core, Mulberry Symbols and OpenMoji (CC BY-SA 4.0). © 2026 Richard Wawrzonkowski. V.O.I.C.E.™ and Dibs™ are trademarks of Richard Wawrzonkowski. <a href="about.html">About</a> <a href="privacy.html">Privacy</a></noscript></div></footer>
+
+<script src="js/config.js?v=20261201a"></script>
+<script src="js/board-data.js?v=20261201a"></script>
+<script src="js/site.js?v=20261229a"></script>
+<script src="js/daily-art.js?v=20261229a"></script>
+<script src="photo-mode/js/sk-ci-art.js?v=20261229a"></script>
+<script src="js/daily-sheet.js?v=20261229a"></script>
+</body>
+</html>
