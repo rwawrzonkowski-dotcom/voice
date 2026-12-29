@@ -45,3 +45,4 @@ Keyboard: Delete removes the picked item, arrow keys nudge it (Shift for bigger 
 - Drawings are kept as text inside `assets.js` because browsers block textures loaded from image files when a page is opened straight from disk.
 - Dibs, Wacker, the critters, costumes, the L and the symbols keep the licenses in `NOTICE.md`; the drawing rules for `art/` are in `art/README.txt`. In photo mode only, Dibs wears a Chicago flag neck band and the Pigeon a solid black one.
 - Anything you add stays on your device. Nothing is uploaded.
+- If photo mode crashes, reopen it. The first time it shows the same scene with slightly softer pictures (for a week). If it crashes again right away it opens the starter scene and keeps yours in the Save tab as "Rescued scene" with the date.

@@ -207,6 +207,7 @@
       App.msg('This browser could not start 3D. Try a recent Chrome, Safari or Firefox.', 20000);
       return false;
     }
+    DP.renderer = renderer;
     DP.maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -240,7 +241,8 @@
     App.editorLayer = new THREE.Group(); App.editorLayer.name = 'editorLayer';
     scene.add(App.editorLayer);
 
-    gl.addEventListener('webglcontextlost', function (e) { e.preventDefault(); App.msg('The graphics were reset by your device. Reload the page to continue.', 30000); });
+    gl.addEventListener('webglcontextlost', function (e) { e.preventDefault(); App.msg('The graphics were reset by your device. Drawing your scene again...', 30000); });
+    gl.addEventListener('webglcontextrestored', function () { App.rebuild().then(function () { App.msg('Your scene is back.'); }); });
     return true;
   }
 
@@ -732,11 +734,7 @@
       for (var i = 0; i < hits.length; i++) {
         var h = hits[i];
         if (h.distance >= bd) break;
-        var cv = h.object.userData && h.object.userData.cv;
-        if (cv && h.uv) {
-          var px = cv.getContext('2d').getImageData(Math.min(cv.width - 1, Math.floor(h.uv.x * cv.width)), Math.min(cv.height - 1, Math.floor((1 - h.uv.y) * cv.height)), 1, 1).data[3];
-          if (px < 128) continue;
-        }
+        if (!DP.maskHit(h)) continue;
         bd = h.distance; best = h.point.clone(); break;
       }
     }
@@ -960,6 +958,15 @@
     return Promise.all(jobs).then(function () { App.applyMotion(); App.updateRing(); App.invalidate(); if (App.ui) { App.ui.itemsChanged(); App.ui.stateLoaded(); } if (App.onLoaded) App.onLoaded(); });
   };
 
+  /* draw every picture again from the scene, after the browser threw the graphics away */
+  App.rebuild = function () {
+    Object.keys(App.objs).forEach(function (id) { scene.remove(App.objs[id].root); App.objs[id].dispose(); });
+    App.objs = {};
+    var jobs = [App.setBackdrop(state.set.id)];
+    state.items.forEach(function (it) { jobs.push(App.addItemObj(it)); });
+    return Promise.all(jobs).then(function () { App.applyMotion(); App.updateRing(); App.invalidate(); });
+  };
+
   /* Crafty or Clean: everything handmade (cardboard edges, rough cut edges, curl, brads, tape, glue tabs, torn tops) is built or left out */
   App.setCraft = function (on) {
     on = !!on;
@@ -1068,10 +1075,43 @@
     }
   }
 
+  /* ---------- after a crash ----------
+     Safari closes a page that uses too much memory without telling it, and the autosave would open the same scene again and crash again.
+     So the page leaves a mark while it is open and clears it when it is closed or put away. A mark that is still there means a crash:
+     the first time everything is drawn with smaller pictures (for a week), the next time in a row the scene is put in the saved scenes and a
+     small scene opens instead. */
+  var OPEN_KEY = 'dibs-photo-open', WEEK = 7 * 864e5;
+  function crashCheck() {
+    var m = {}, n = 0;
+    try { m = JSON.parse(localStorage.getItem(OPEN_KEY)) || {}; } catch (e) {}
+    if (m.open) { n = (m.crashes | 0) + 1; m.small = Date.now(); }
+    m.crashes = n;
+    function mark(open) { m.open = open; try { localStorage.setItem(OPEN_KEY, JSON.stringify(m)); } catch (e) {} }
+    mark(!document.hidden);
+    document.addEventListener('visibilitychange', function () { mark(!document.hidden); });
+    window.addEventListener('pagehide', function () { mark(false); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) mark(true); });
+    if (m.small && Date.now() - m.small < WEEK) DP.useSmallPictures();
+    App.settled = function () { setTimeout(function () { m.crashes = 0; mark(!document.hidden); }, 20000); };
+    return n;
+  }
+  /* keep the scene that crashed under a name, then open the small one. If it cannot be kept, the autosave is left alone. */
+  function rescue(rec) {
+    if (!rec || !rec.data) return Promise.resolve(starterScene());
+    var d = new Date(rec.time || Date.now()), name = 'Rescued scene, ' + d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    var id = 'rescued-' + (rec.time || 0);
+    return DP.Store.put('scenes', { id: id, name: name, updated: Date.now(), thumb: '', data: rec.data }).then(function () { return DP.Store.get('scenes', id); }).then(function (ok) {
+      if (!ok) App.noAutosave = true;
+      App.rescued = ok ? name : '';
+      return starterScene();
+    });
+  }
+
   /* opts (all optional, used by the movie maker): noAutosave, initial = a function that returns a scene or a promise of one */
   App.boot = function (opts) {
     opts = opts || {};
     if (opts.noAutosave) App.noAutosave = true;
+    var crashes = opts.noAutosave ? 0 : crashCheck();
     if (!initGL()) { return; }
     overlay = App.overlay = new DP.Overlay(ov, { stickers: [], frame: {}, uploads: {} }, {
       changed: function () { App.save(); },
@@ -1090,12 +1130,18 @@
 
     var fontsP = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('700 20px Lexend'), document.fonts.load('400 16px Lexend')]).catch(function () {}) : Promise.resolve();
     fontsP.then(function () { return opts.initial ? opts.initial() : DP.Store.get('auto', 'current'); }).then(function (rec) {
-      var raw = opts.initial ? (rec || starterScene()) : (rec && rec.data ? rec.data : starterScene());
+      if (opts.initial) return rec || starterScene();
+      if (crashes > 1) return rescue(rec);
+      return rec && rec.data ? rec.data : starterScene();
+    }).then(function (raw) {
       return App.loadState(raw);
     }).then(function () {
       if (App.ui) App.ui.ready();
       document.body.setAttribute('data-ready', '1');
       overlay.render();
+      if (App.settled) App.settled();
+      if (crashes > 1) App.msg(App.noAutosave ? 'Photo mode kept crashing on your last scene, so this is a small one. Your scene is untouched. Changes here are not saved.' : (App.rescued ? 'Photo mode kept crashing on your last scene. It is safe under Save as "' + App.rescued + '".' : 'Photo mode kept crashing, so this is a small scene.'), 15000);
+      else if (crashes) App.msg('Photo mode crashed last time, so pictures are a little softer for now. Your scene is safe.', 9000);
     }).catch(function (e) {
       console.warn('boot', e);
       return App.loadState(starterScene()).then(function () { document.body.setAttribute('data-ready', '1'); });

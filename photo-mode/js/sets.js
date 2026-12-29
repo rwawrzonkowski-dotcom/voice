@@ -921,7 +921,7 @@
 
   function drawLayerCanvas(d, idx) {
     var L = d.L;
-    var scale = Math.min(1, 2048 / Math.max(L.W * K, L.H * K));
+    var scale = Math.min(1, (DP.small ? 1024 : 2048) / Math.max(L.W * K, L.H * K));
     var w = Math.max(8, Math.round(L.W * K * scale)), h = Math.max(8, Math.round(L.H * K * scale));
     return DP.svgToImage(L.svg(), w, h).then(function (img) {
       var c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -958,6 +958,16 @@
     return out;
   }
 
+  /* which spots of the strip are paper, for tap to focus */
+  function alphaMask(cv) {
+    var k = Math.min(1, 512 / Math.max(cv.width, cv.height)), w = Math.max(1, Math.round(cv.width * k)), h = Math.max(1, Math.round(cv.height * k));
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var x = c.getContext('2d'); x.drawImage(cv, 0, 0, w, h);
+    var d = x.getImageData(0, 0, w, h).data, a = new Uint8Array(w * h);
+    for (var i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+    return { w: w, h: h, a: a };
+  }
+
   function addCard(res, canvas, d, idx) {
     var L = d.L, W = L.W, H = L.H, crafty = DP.craft.on, group = res.group;
     var t = DP.canvasTexture(canvas, true);
@@ -985,7 +995,7 @@
       mesh.castShadow = true;
     }
     mesh.scale.set(sw, H, 1);
-    mesh.userData.cv = canvas;
+    mesh.userData.mask = alphaMask(canvas);
     var g = new THREE.Group();
     g.add(mesh);
     if (!d.flat && !d.vellum) {
@@ -1011,6 +1021,7 @@
     }
     if (d.flat) { g.rotation.x = -Math.PI / 2; g.position.set(d.x, d.y, d.z - H / 2); }
     else { g.position.set(d.x, d.y + H / 2, d.z); }
+    DP.uploadAndFree(t);
     group.add(g);
     // how fast this layer slides in the moving backgrounds: far slow, near fast
     var near = Math.max(0, Math.min(1, (d.z + 28) / 25));
