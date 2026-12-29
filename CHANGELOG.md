@@ -2,6 +2,14 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-29: Today's sheet, a printable check-in page
+
+- New page `daily-sheet.html` (`css/daily-sheet.css`, `js/daily-sheet.js`, `js/daily-art.js`), in the Learn menu, with a Make today's sheet button on the home page. It makes one US Letter page from today's date with the six Check-in questions: day, month, year, weather, temperature (with High, Low and Feels like) and who is here.
+- Three levels: Match (find the same picture), Circle (pick from a few choices, the default) and Trace and write. The place of the right answer changes from day to day.
+- The adult can add the weather, the temperatures, a name or another date. Anything left empty becomes a blank for the child. Nothing is saved or sent, and it works from a folder with no internet.
+- The pictures come from the sticker maker's `photo-mode/js/sk-ci-art.js`, so a change there also changes the sheet.
+- Also: Learn menu icon, no-script links, sitemap, a line on About and on Privacy. `js/site.js` version bumped on every page.
+
 ## 2026-12-24: Photo mode uses far less memory and recovers after a crash
 
 - Photo mode crashed on iPhone ("A problem repeatedly occurred"). Every puppet part kept a full 1024 px sheet twice, once in the page and once on the graphics chip, so a full scene needed about 1.1 GB, and the autosave opened the same scene again on every reload.

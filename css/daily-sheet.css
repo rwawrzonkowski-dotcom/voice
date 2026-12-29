@@ -1,0 +1,75 @@
+/* Today's sheet. The paper is sized in cqw (its own width), so the preview and the printed page are the same picture at any size. */
+.ds-layout{display:flex;align-items:flex-start;gap:36px}
+.ds-form{flex:0 1 430px;min-width:0}
+.ds-preview{flex:1 1 520px;min-width:0;position:sticky;top:84px}
+.ds-set{border:0;padding:0;margin:0 0 22px;min-width:0}
+.ds-set legend,.ds-field{font-family:Lexend,sans-serif;font-weight:700;font-size:17px;padding:0;margin-bottom:10px}
+.ds-levels{display:flex;flex-direction:column;gap:10px}
+.ds-levels .look{flex:none;padding:12px 16px}.ds-levels .look strong{margin:0 0 2px}
+.ds-print{margin:0 0 30px}.ds-print .btn{width:100%;min-height:56px;font-size:19px}.ds-print .small{margin:12px 0 0}
+.ds-h{font-size:22px}
+.ds-weather{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ds-weather .wchip{padding:4px 6px;font-size:14px;line-height:1.15;text-align:left}
+.ds-temps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.ds-temps label{font-size:15px;font-weight:700}
+.ds-form input{display:block;width:100%;min-width:0;min-height:48px;margin-top:4px;padding:6px 10px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-weight:400;font-size:17px;font-family:"Atkinson Hyperlegible",system-ui,sans-serif}
+.ds-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+
+.ds-page{container-type:inline-size;width:100%;max-width:720px;margin:0 auto;aspect-ratio:7.7/10.1;background:#fff;box-shadow:0 0 0 2px var(--ink),6px 6px 0 rgba(42,35,80,.25)}
+.ds-paper{height:131.16cqw;padding:2.2cqw;display:flex;flex-direction:column;gap:1.1cqw;color:#2a2350;background:#fff;font-size:2.3cqw;line-height:1.2;overflow:hidden}
+.ds-paper header{display:flex;align-items:center;gap:2cqw;flex:none;height:11cqw}
+.ds-paper header img{width:10.5cqw;height:10.5cqw}
+.ds-paper header>div:nth-child(2){flex:1;min-width:0}
+.ds-paper h2{font-size:4.6cqw;margin:0 0 .5cqw}
+.ds-paper header p{margin:0;font-size:2.3cqw}
+.ds-name{font-family:Lexend,sans-serif;font-weight:700;font-size:2.4cqw;white-space:nowrap}
+.ds-name span{display:inline-block;width:25cqw;height:4cqw;line-height:3.8cqw;border-bottom:.3cqw solid #2a2350;vertical-align:bottom;padding-left:1cqw;overflow:hidden}
+.ds-row{flex:1 1 0;min-height:0;display:flex;flex-direction:column;border:.3cqw solid #2a2350;border-radius:1.4cqw;padding:.9cqw 1.4cqw 1.1cqw}
+.ds-row.short{flex-grow:.76}.ds-row.nums{flex-grow:1.3}
+.ds-row h3{display:flex;align-items:center;gap:1.1cqw;font-size:2.5cqw;margin:0 0 .8cqw;flex:none}
+.ds-row h3 i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:3.4cqw;height:3.4cqw;border-radius:50%;border:.3cqw solid #2a2350;font-size:2cqw}
+.ds-body{flex:1;min-height:0;display:flex;flex-wrap:wrap;gap:1cqw 2.4cqw;align-content:stretch}
+.ds-choices{flex:1 1 0;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4cqw}
+.ds-choices.n2{grid-template-columns:repeat(2,minmax(0,1fr))}.ds-choices.n4{grid-template-columns:repeat(4,minmax(0,1fr));gap:1.6cqw}.ds-choices.n5{grid-template-columns:repeat(5,minmax(0,1fr));gap:1.4cqw}
+.ds-tile{min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;gap:1cqw;border:.25cqw solid #8b87a6;border-radius:1.2cqw;padding:.5cqw}
+.ds-tile img{flex:none;width:7.4cqw;height:7.4cqw}
+.nums .ds-tile img{width:7cqw;height:7cqw;margin:0 -1.4cqw}
+.n5 .ds-tile{gap:.5cqw}.n5 .ds-tile img{width:7cqw;height:7cqw}.n5 .ds-tile b{font-size:2.2cqw}
+.ds-tile b{font-family:Lexend,sans-serif;font-size:2.3cqw;line-height:1.1;flex:none;white-space:nowrap}
+.l1 .ds-tile b{flex:0 1 auto;white-space:normal}
+.ds-tile.big b{font-size:4cqw}
+.ds-model{flex:0 0 25cqw;display:flex;border-right:.3cqw dashed #2a2350;padding-right:2.4cqw}
+.ds-model .ds-tile{flex:1;border:.55cqw solid #2a2350}
+.ds-nums{flex:0 0 100%;display:flex;justify-content:space-around;font-family:Lexend,sans-serif;font-size:2.4cqw;line-height:3.8cqw}
+.ds-nums b{display:inline-block;min-width:7cqw;height:3.8cqw;padding:0 .6cqw;text-align:center;border-bottom:.3cqw solid #2a2350;vertical-align:bottom}
+.ds-nums b.trace{color:#a9a6b8;border-color:#2a2350;font-size:3.2cqw}
+.ds-here{display:flex;align-items:center;gap:3cqw;padding-left:3cqw;height:100%}
+.ds-here svg{height:100%;max-height:12cqw}
+.ds-here p{margin:0}.ds-here b{display:block;font-family:Lexend,sans-serif;font-size:4cqw;margin-bottom:.5cqw}
+.ds-lead{flex:0 0 19cqw;display:flex;align-items:center;gap:1cqw;font-family:Lexend,sans-serif;font-weight:700;font-size:2.1cqw;min-height:0}
+.ds-lead img{width:7.5cqw;height:7.5cqw;flex:none}
+.l3 .ds-body{gap:1cqw 1.4cqw;align-items:center}
+.l3 .ds-lines,.l3 .ds-hint,.l3 .ds-choices{flex:1 1 0;min-width:0}
+.ds-lines{width:100%;height:auto;display:block}
+.ds-lines text{font-family:Lexend,sans-serif;font-weight:400;fill:#b9b6c6}
+.ds-hint{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.5cqw}
+.l3 .ds-choices{gap:.5cqw}
+.l3 .ds-hint .ds-tile,.l3 .ds-choices .ds-tile{border:0;padding:0;flex-direction:column;gap:.2cqw}
+.l3 .ds-hint img,.l3 .ds-choices img{width:5.4cqw;height:5.4cqw;margin:0}
+.l3 .ds-hint b,.l3 .ds-choices b{font-size:1.5cqw}
+.ds-paper footer{flex:none;margin:0;padding:0;border:0;background:none;display:flex;justify-content:space-between;font-size:1.6cqw;color:#4a4466}
+
+@media (max-width:900px){
+  .ds-layout{flex-direction:column;align-items:stretch}
+  .ds-form,.ds-preview{flex:none;width:100%}
+  .ds-preview{position:static}
+}
+@media (max-width:380px){.ds-weather{grid-template-columns:repeat(2,minmax(0,1fr))}.ds-temps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+@page{size:letter portrait;margin:.4in}
+@media print{
+  body>*:not(main),.pagehead,.ds-form,.ds-preview>h2,noscript{display:none!important}
+  html,body,main,.sec,.wrap,.ds-layout,.ds-preview{display:block;position:static;margin:0;padding:0;max-width:none;width:auto;background:#fff}
+  .ds-page{width:7.7in;max-width:none;margin:0;box-shadow:none;break-inside:avoid}
+  .ds-paper{padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
