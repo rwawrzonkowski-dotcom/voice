@@ -106,7 +106,7 @@
     }
     $('ds-page').innerHTML = '<div class="ds-paper l' + L + '"><header><img src="img/dibs/dibs.svg" alt=""><div><h2>Today’s check-in</h2><p>' + how + '</p></div>' +
       '<div class="ds-name">Name <span>' + esc(L === 3 ? '' : who) + '</span></div></header>' + r.join('') +
-      '<footer><span>Sheet for ' + (m + 1) + '/' + d.getDate() + '/' + y + '</span><span>Free from V.O.I.C.E.™ at rwawrzonkowski-dotcom.github.io/voice</span></footer></div>';
+      '<footer><span>Sheet for ' + (m + 1) + '/' + d.getDate() + '/' + y + '</span><span class="ds-site"><span><b>Visit the V.O.I.C.E.™ website</b><a href="https://rwawrzonkowski-dotcom.github.io/voice/">rwawrzonkowski-dotcom.github.io/voice</a></span><img src="img/qr-site.svg" alt="QR code that opens the V.O.I.C.E. website"></span></footer></div>';
   }
 
   /* ---------- controls ---------- */
