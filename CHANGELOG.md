@@ -2,6 +2,10 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-29: Today's sheet links to the website
+
+- The bottom of the printed sheet now says Visit the V.O.I.C.E. website, with the address (a link in saved PDFs) and a QR code (`img/qr-site.svg`). If the site's address changes, make a new QR code and update `js/daily-sheet.js`.
+
 ## 2026-12-29: Today's sheet, a printable check-in page
 
 - New page `daily-sheet.html` (`css/daily-sheet.css`, `js/daily-sheet.js`, `js/daily-art.js`), in the Learn menu, with a Make today's sheet button on the home page. It makes one US Letter page from today's date with the six Check-in questions: day, month, year, weather, temperature (with High, Low and Feels like) and who is here.
