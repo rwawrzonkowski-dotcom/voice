@@ -18,7 +18,7 @@
     phrase: 'I want more juice', board: 'small', say: true, picked: [], custom: [], wordFind: '', wordFilter: 'all',
     outline: 'thick', edge: 'cardboard', shadow: true,
     bg: { sticker: 'none', reaction: 'none', phrase: 'cream', checkin: 'classroom', segments: 'classroom' }, ci: null, ciShape: 'tall', seg: null, segShape: 'tall', segView: 'seg',
-    shape: 'square', gifSize: 480, pngSize: 512, guide: false
+    wx: null, shape: 'square', gifSize: 480, pngSize: 512, guide: false
   };
   var S = JSON.parse(JSON.stringify(DEFAULTS));
   try {
@@ -27,6 +27,16 @@
   } catch (e) {}
   if (!DP.PUPPETS[S.kind]) S.kind = 'dibs';
   S.ci = SK.ciDefaults(new Date());
+  /* High, Low and Feels like: S.wx holds what was typed (saved with its unit); until then they follow the season */
+  function applyWx() {
+    var d = SK.ciWxDefaults(new Date(), S.ci.unit), w = S.wx;
+    ['high', 'low', 'feels'].forEach(function (k) {
+      var v = w && typeof w[k] === 'string' ? w[k] : null, n = parseInt(v, 10);
+      if (v === null) v = d[k]; else if (!isNaN(n) && w.unit !== S.ci.unit) v = String(Math.round(S.ci.unit === 'C' ? (n - 32) * 5 / 9 : n * 9 / 5 + 32));
+      S.ci[k] = v;
+    });
+  }
+  applyWx();
   if (S.mode === 'checkin' && !SK.ciModel) S.mode = 'sticker';
   if (S.mode === 'segments' && !SK.segPlan) S.mode = 'sticker';
   function persist() { try { var c = {}, k; for (k in S) if (k !== 'ci' && k !== 'seg') c[k] = S[k]; localStorage.setItem('dibs-stickers-settings', JSON.stringify(c)); } catch (e) {} }
@@ -289,7 +299,8 @@
 
   /* ---------- check-in: the answer controls and the whole-check-in video ---------- */
   function partName(id) { return SK.CI_PARTS.filter(function (p) { return p[0] === id; })[0][1]; }
-  function wholeSeconds() { var n = 0; SK.CI_PARTS.forEach(function (p, i) { n += SK.ciFrames(ciModelFor(p[0])) - (i ? 3 : 0); }); return Math.round(n / SK.FPS); }
+  function wholePlan() { return SK.ciWhole(SK.CI_PARTS.map(function (p) { return ciModelFor(p[0]); })); }
+  function wholeSeconds() { return Math.round(wholePlan().seconds); }
   function actChip(act, val, label, on) { return '<button type="button" class="chip" data-act="' + act + '" data-val="' + esc(val) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(label) + '</button>'; }
   function checkinHtml() {
     var ci = S.ci, h = '<h3>Which answer</h3><div class="row">' + SK.CI_PARTS.map(function (p) { return actChip('cipart', p[0], p[1], ci.part === p[0]); }).join('') + '</div>';
@@ -304,6 +315,11 @@
     } else if (ci.part === 'weather') {
       h += '<h3>Weather</h3><div class="row">' + SK.CI_WEATHER.map(function (w) { return actChip('ciweather', w[0], w[0], ci.weather === w[0]); }).join('') + '</div>';
       h += '<p class="help">The tiles are the ones on the VOICE Weather screen. Each one has its own little scene.</p>';
+      h += '<h3>Forecast (°' + (ci.unit === 'C' ? 'C' : 'F') + ')</h3><div class="wxrow">' + [['high', 'High'], ['low', 'Low'], ['feels', 'Feels like']].map(function (f) {
+        return '<label class="lab" for="ci_' + f[0] + '">' + f[1] + '<input type="text" inputmode="numeric" id="ci_' + f[0] + '" class="field" data-in="ci.' + f[0] + '" maxlength="4" value="' + esc(ci[f[0]]) + '" autocomplete="off"></label>';
+      }).join('') + '</div>';
+      h += '<div class="row" style="margin-top:8px">' + actChip('ciunit', 'F', 'Fahrenheit', ci.unit !== 'C') + actChip('ciunit', 'C', 'Celsius', ci.unit === 'C') + '</div>';
+      h += '<p class="help">Each number pops up on a forecast card, and Dibs reacts to Feels like. Leave one empty to leave it out.</p>';
     } else if (ci.part === 'temp') {
       h += '<label class="lab" for="ciTemp">Temperature</label><input type="text" inputmode="numeric" id="ciTemp" class="field" data-in="ci.temp" maxlength="4" value="' + esc(ci.temp) + '" autocomplete="off" aria-label="Temperature">';
       h += '<div class="row" style="margin-top:8px">' + actChip('ciunit', 'F', 'Fahrenheit', ci.unit !== 'C') + actChip('ciunit', 'C', 'Celsius', ci.unit === 'C') + '</div>';
@@ -322,8 +338,8 @@
     if (act === 'cidow') { S.ci.dow = parseInt(v, 10); ciChanged(); return true; }
     if (act === 'cimonth') { S.ci.month = parseInt(v, 10); ciChanged(); return true; }
     if (act === 'ciweather') { S.ci.weather = v; ciChanged(); return true; }
-    if (act === 'ciunit') { S.ci.unit = v; ciChanged(); return true; }
-    if (act === 'citoday') { var keep = S.ci.part, nm = S.ci.name; S.ci = SK.ciDefaults(new Date()); S.ci.part = keep; S.ci.name = nm; ciChanged(); return true; }
+    if (act === 'ciunit') { S.ci.unit = v; applyWx(); ciChanged(); return true; }
+    if (act === 'citoday') { var keep = S.ci.part, nm = S.ci.name; S.ci = SK.ciDefaults(new Date()); S.ci.part = keep; S.ci.name = nm; S.wx = null; persist(); ciChanged(); return true; }
     return false;
   }
   var HOLD_COSTUMES = ['stick', 'football', 'mitten'];
@@ -496,7 +512,7 @@
     if (key.indexOf('f.') === 0) { var f = poseValues(); f[key.slice(2)] = parseFloat(el.value); S.pose = 'custom'; dirty = true; persist(); return; }
     if (key === 'holdFind') { S.holdFind = el.value; var pos = el.selectionStart; renderPanel(); var n = $('panel').querySelector('[data-in="holdFind"]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) {} } return; }
     if (key === 'wordFind') { S.wordFind = el.value; persist(); var pl = $('pickList'); if (pl) pl.innerHTML = pickListHtml(); return; }
-    if (key.indexOf('ci.') === 0) { var ck = key.slice(3); S.ci[ck] = ck === 'year' || ck === 'temp' ? el.value.replace(/[^0-9-]/g, '') : el.value; if (ck === 'year' && !S.ci.year) S.ci.year = '0'; dirty = true; restartClock(); return; }
+    if (key.indexOf('ci.') === 0) { var ck = key.slice(3); S.ci[ck] = /^(year|temp|high|low|feels)$/.test(ck) ? el.value.replace(/[^0-9-]/g, '') : el.value; if (/^(high|low|feels)$/.test(ck)) { S.wx = { unit: S.ci.unit, high: S.ci.high, low: S.ci.low, feels: S.ci.feels }; persist(); } if (ck === 'year' && !S.ci.year) S.ci.year = '0'; dirty = true; restartClock(); return; }
     if (key === 'wlabel') { draft.label = el.value; return; }
     if (key === 'setname') { setName = el.value; return; }
     if (key === 'wfile') return;
@@ -744,18 +760,16 @@
     if (!canMakeVideo()) return say('This browser cannot record video. Try a recent Chrome, Edge, Firefox or Safari.', true);
     if (!look) return say('Still drawing. Try again in a moment.', true);
     say('');
-    var W = 1080, H = 1920, models = SK.CI_PARTS.map(function (p) { return ciModelFor(p[0]); }), segs = [], total = 0;
-    models.forEach(function (m, i) { var n = SK.ciFrames(m), from = i ? 3 : 0; segs.push({ m: m, from: from, n: n, at: total }); total += n - from; });
-    var secs = total / SK.FPS, st = styleFor({ bg: S.bg.checkin === 'none' ? 'classroom' : S.bg.checkin }), last = -1;
+    var W = 1080, H = 1920, plan = wholePlan(), st = styleFor({ bg: S.bg.checkin === 'none' ? 'classroom' : S.bg.checkin }), last = '';
+    function draw(cv, w, h, t) { SK.drawWhole(cv, w, h, { plain: look, scarf: lookScarf }, plan, t, st, { reduced: reduced }); }
     exportVideo({
-      W: W, H: H, secs: secs, name: 'dibs-whole-check-in', title: 'Making the whole check-in', extra: { frames: total },
-      reset: function () { last = -1; },
+      W: W, H: H, secs: plan.seconds, name: 'dibs-whole-check-in', title: 'Making the whole check-in', extra: { frames: plan.frames },
+      reset: function () { last = ''; },
       prep: function (i, cache) {
-        var gf = Math.min(total - 1, Math.floor(i / 30 * SK.FPS + 1e-6)), i2 = 0;
-        while (i2 < segs.length - 1 && gf >= segs[i2 + 1].at) i2++;
-        if (gf !== last) { var sg = segs[i2]; drawCheckinFrame(cache, W, H, sg.m, sg.from + (gf - sg.at), st); last = gf; }
+        var t = i / 30, key = SK.ciWholeKey(plan, t);      /* slides and dissolves move on every video frame, the poses step 12 a second */
+        if (key !== last) { draw(cache, W, H, t); last = key; }
       },
-      thumb: function () { var c2 = document.createElement('canvas'); c2.width = 540; c2.height = 960; drawCheckinFrame(c2, 540, 960, models[3], Math.round(SK.ciGoodTime(models[3]) * SK.FPS), st); return c2; }
+      thumb: function () { var c2 = document.createElement('canvas'), sg = plan.segs[3]; c2.width = 540; c2.height = 960; draw(c2, 540, 960, (sg.at + sg.b - sg.a - 2) / SK.FPS); return c2; }
     });
   }
 
@@ -898,7 +912,7 @@
   });
 
   /* ---------- go ---------- */
-  window.SKUI = { starter: makeStarter, ciModel: ciModelFor, state: S, set: function (k, v) { setKey(k, v); renderAll(); }, ready: false, renderAt: renderAt, duration: duration, look: function () { return look; }, model: function () { return model; }, modelReady: function () { return modelReady; }, refreshLook: refreshLook, refreshModel: refreshModel };
+  window.SKUI = { starter: makeStarter, ciModel: ciModelFor, wholePlan: wholePlan, state: S, set: function (k, v) { setKey(k, v); renderAll(); }, ready: false, renderAt: renderAt, duration: duration, look: function () { return look; }, model: function () { return model; }, modelReady: function () { return modelReady; }, refreshLook: refreshLook, refreshModel: refreshModel };
   SK.segui.init({ S: S, look: function () { return look; }, dirty: function () { dirty = true; }, restart: restartClock, renderPanel: renderPanel, say: say, persist: persist, layout: layoutStage, readPicture: readPicture });
   renderAll();
   refreshModel();
