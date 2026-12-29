@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VOICE Print Studio</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header><h1>VOICE Print Studio</h1><p>Pick words, then download files for your Bambu Lab A1. Works with no internet.</p></header>
+<main>
+  <section class="card" id="pick">
+    <h2>1. Pick words</h2>
+    <input id="search" type="search" placeholder="Search words">
+    <select id="cat"></select>
+    <div class="row"><button id="addShown">Add all shown</button><button data-board="24">Add 24 board</button><button data-board="45">Add 45 board</button><button data-board="84">Add 84 board</button></div>
+    <div id="words"></div>
+    <div class="row"><input id="custom" placeholder="Your own word (text only)"><button id="addCustom">Add</button></div>
+  </section>
+  <section class="card" id="mid">
+    <h2>2. Check your tiles <span id="count"></span></h2>
+    <div class="row"><button id="clear">Remove all</button><span id="status"></span></div>
+    <p class="hint">Click a tile to remove it. The preview shows the printed colors. "Fixed" means thin lines were thickened. "Check" means look before printing.</p>
+    <div id="plates"></div>
+  </section>
+  <section class="card" id="side">
+    <h2>3. Settings</h2>
+    <label>Tile size (mm) <input id="tile" type="number" min="40" max="60" value="45"></label>
+    <label><input id="auto" type="checkbox" checked> Choose the best 4 colors for each plate</label>
+    <div id="owned"><b>Filament colors you have</b></div>
+    <div id="fixed"><b>Your 4 AMS slots</b></div>
+    <label><input id="rim" type="checkbox"> Colored edge by word type</label>
+    <h2>4. Download</h2>
+    <button id="dlTiles" class="big">Tiles (3MF plates)</button>
+    <h3>Low-tech board frame</h3>
+    <label>Across <input id="fcols" type="number" min="1" max="12" value="5"></label>
+    <label>Down <input id="frows" type="number" min="1" max="10" value="3"></label>
+    <label>Looseness (mm) <input id="clearance" type="number" min="0.1" max="0.6" step="0.05" value="0.25"></label>
+    <p class="hint" id="finfo"></p>
+    <button id="dlTest">Fit test (print this first)</button>
+    <button id="dlFrame" class="big">Frame (3MF parts)</button>
+    <p class="hint">Pictures: Mulberry Symbols and OpenMoji (CC BY-SA 4.0) and V.O.I.C.E. drawings. Each tile download includes a credits file.</p>
+  </section>
+</main>
+<script>/*JS*/</script>
+</body>
+</html>
