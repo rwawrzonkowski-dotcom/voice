@@ -2,6 +2,11 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-29: Stickers check-in gets High, Low and Feels like, and a smoother whole video
+
+- Weather answer: three new fields (High, Low, Feels like). A paper forecast card pops in row by row beside the window, the message bar says the numbers, and the character reacts to Feels like.
+- Whole check-in video: a title card only at the start and the end. Between questions the question banner slides, the tablet screen dissolves and the pictures cross over, with no full-screen page rolls. Single clips are staged as before. Cache bumped to v29.
+
 ## 2026-12-24: Photo mode uses far less memory and recovers after a crash
 
 - Photo mode crashed on iPhone ("A problem repeatedly occurred"). Every puppet part kept a full 1024 px sheet twice, once in the page and once on the graphics chip, so a full scene needed about 1.1 GB, and the autosave opened the same scene again on every reload.
