@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VOICE Print Studio</title>
+<meta name="claude:search" content="Turns words and picture symbols from the V.O.I.C.E. AAC app into 3D-printable tiles and a slot-in board frame for a Bambu Lab A1. Pick words, preview the printed colors, and save 3MF files. Paper-craft style picture card maker.">
 <style>/*CSS*/</style>
 </head>
-<body>
-<header><h1>VOICE Print Studio</h1><p>Pick words, then download files for your Bambu Lab A1. Works with no internet.</p></header>
+<body data-tab="pick">
+<header><h1>VOICE Print Studio</h1><p>Pick words, then get files for your Bambu Lab A1.</p></header>
+<nav><button data-tab="pick" aria-pressed="true">1. Words</button><button data-tab="mid" aria-pressed="false">2. Tiles <span id="navcount"></span></button><button data-tab="side" aria-pressed="false">3. Download</button></nav>
 <main>
   <section class="card" id="pick">
     <h2>1. Pick words</h2>
@@ -32,6 +34,8 @@
     <label><input id="rim" type="checkbox"> Colored edge by word type</label>
     <h2>4. Download</h2>
     <button id="dlTiles" class="big">Tiles (3MF plates)</button>
+    <p class="hint" id="dlnote" role="status"></p>
+    <p class="hint">Bambu Studio runs on a computer. From a phone, save the file and send it to your computer.</p>
     <h3>Low-tech board frame</h3>
     <label>Across <input id="fcols" type="number" min="1" max="12" value="5"></label>
     <label>Down <input id="frows" type="number" min="1" max="10" value="3"></label>

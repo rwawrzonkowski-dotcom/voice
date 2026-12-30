@@ -17,7 +17,7 @@
     var sets = [];
     if (extra.length < 2) sets = [['white', 'black'].concat(extra)];
     else for (var i = 0; i < extra.length; i++) for (var j = i + 1; j < extra.length; j++) sets.push(['white', 'black', extra[i], extra[j]]);
-    var costs = words.map(function (w) { var h = A.histogram(w.src); return sets.map(function (s) { return A.cost(h, s); }); });
+    var costs = words.map(function (w) { var h = w.hist; return sets.map(function (s) { return A.cost(h, s); }); });
     var best = costs.map(function (c) { return Math.min.apply(null, c); });
     var left = words.map(function (_, i) { return i; });
     while (left.length) {
@@ -42,7 +42,7 @@
     }
     return plates;
   }
-  function renderItem(item, names, opt) { return A.render(item.src, names, opt.rim ? TYPE_COLORS[item.word.type] : null); }
+  function renderItem(item, src, names, opt) { return A.render(src, names, opt.rim ? TYPE_COLORS[item.word.type] : null); }
   function tileParts(r, opt) {
     var names = r.names, W = opt.tile, F = G.F, bad = false;
     var white = names.indexOf('white'), baseSlot = white >= 0 ? white + 1 : 1;
@@ -66,12 +66,12 @@
   }
   var pad = function (n) { return (n < 10 ? '0' : '') + n; };
   function slots(names) { return names.map(function (n, i) { return 'slot ' + (i + 1) + ' ' + n; }).join(', '); }
-  async function tileFiles(plates, opt, credits, progress) {
+  async function tileFiles(plates, opt, svgs, credits, progress) {
     var files = [], size = perPlate(opt.tile), list = [], done = 0, total = plates.reduce(function (a, p) { return a + p.items.length; }, 0);
     for (var i = 0; i < plates.length; i++) {
       var p = plates[i], objects = [], lines = [];
       for (var item of p.items) {
-        var r = renderItem(item, p.names, opt), t = tileParts(r, opt);
+        var src = await A.source(item.word, item.word.img ? svgs[item.word.img] : null, opt.tile), r = renderItem(item, src, p.names, opt), t = tileParts(r, opt);
         if (!t.closed) r.notes.push('has a shape Bambu Studio may ask to repair');
         objects.push({ name: item.word.label, parts: t.parts });
         lines.push('  ' + item.word.label + (r.notes.length ? '  (check: ' + r.notes.join('; ') + ')' : ''));

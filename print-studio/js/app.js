@@ -1,6 +1,7 @@
 (async function () {
   'use strict';
   var $ = function (s) { return document.querySelector(s); }, A = window.Art, M = window.Make;
+  var source = function (w, tile) { return A.source(w, w.img ? D.svgs[w.img] : null, tile); };
   var el = function (tag, attrs, kids) { var e = document.createElement(tag); Object.assign(e, attrs || {}); (kids || []).forEach(function (k) { e.append(k); }); return e; };
   $('#status').textContent = 'Loading words...';
   var bytes = Uint8Array.from(atob(window.VOICE_DATA), function (c) { return c.charCodeAt(0); });
@@ -51,17 +52,19 @@
     var rgb = r.names.map(function (m) { return [1, 3, 5].map(function (i) { return parseInt(A.BY[m].hex.substr(i, 2), 16); }); });
     for (var k = 0; k < r.lab.length; k++) { var v = r.lab[k]; if (v) { img.data.set(rgb[v - 1], 4 * k); img.data[4 * k + 3] = 255; } }
     x.putImageData(img, (n - r.w) / 2, (n - r.h) / 2);
-    return c;
+    var small = el('canvas', { width: 224, height: 224 }); small.getContext('2d').drawImage(c, 0, 0, 224, 224);
+    c.width = c.height = 0;
+    return small;
   }
   async function preview() {
     var my = ++run, o = opt(), words = [];
-    $('#count').textContent = sel.length ? '(' + sel.length + ')' : '';
+    $('#count').textContent = $('#navcount').textContent = sel.length ? '(' + sel.length + ')' : '';
     for (var i = 0; i < sel.length; i++) {
       var w = wordOf(sel[i]); if (!w) continue;
       var key = sel[i] + '|' + o.tile;
-      if (!sources.has(key)) sources.set(key, await A.source(w, w.img ? D.svgs[w.img] : null, o.tile));
+      if (!sources.has(key)) { var full = await source(w, o.tile); sources.set(key, A.histogram(full)); }
       if (my !== run) return;
-      words.push({ word: w, id: sel[i], src: sources.get(key) });
+      words.push({ word: w, id: sel[i], hist: sources.get(key) });
       if (i % 20 === 19) { $('#status').textContent = 'Reading ' + (i + 1) + ' of ' + sel.length; await new Promise(function (ok) { setTimeout(ok); }); }
     }
     plates = M.plan(words, o);
@@ -73,7 +76,8 @@
       box.append(el('div', { className: 'plate' }, [head, tiles]));
       for (var item of pl.items) {
         if (drawn >= 100) break;
-        var r = M.renderItem(item, pl.names, o); drawn++;
+        var r = M.renderItem(item, await source(item.word, o.tile), pl.names, o); drawn++;
+        if (my !== run) return;
         tiles.append(el('button', { className: 'tile', title: r.notes.join('; ') || 'Remove', onclick: (function (id) { return function () { toggle(id); list(); }; })(item.id) },
           [draw(r), el('div', {}, [item.word.label + ' ', el('span', { className: r.grade, textContent: r.grade[0].toUpperCase() + r.grade.slice(1) })])]));
         if (drawn % 4 === 0) { await new Promise(function (ok) { setTimeout(ok); }); if (my !== run) return; }
@@ -99,7 +103,20 @@
     var o = opt(), f = window.Geom.frame(Math.round(num('fcols', 5)), Math.round(num('frows', 3)), o.tile, o.clear);
     $('#finfo').textContent = f.sections.length + ' section' + (f.sections.length > 1 ? 's' : '') + (f.keys ? ' and ' + f.keys + ' join keys' : '') + '. Largest is ' + Math.round(Math.max.apply(null, f.sections.map(function (s) { return s.L; }))) + ' x ' + Math.round(Math.max.apply(null, f.sections.map(function (s) { return s.H; }))) + ' mm.';
   }
-  function download(name, data) { var a = el('a', { href: URL.createObjectURL(new Blob([data])), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000); }
+  // On claude.ai the page may not download by itself, so it asks the viewer app to save the file.
+  var saver = window.claude && window.claude.use ? window.claude.use('downloads') : null;
+  async function download(name, data) {
+    var status = function (t) { $('#status').textContent = t; $('#dlnote').textContent = t; };
+    if (saver) {
+      var d = await saver;
+      if (!d) { status('Saving files is not available in this view. Open the page in a browser, or use the offline copy.'); return; }
+      try { await d.save({ filename: name, data: new Blob([data]) }); status('Saved ' + name); }
+      catch (e) { status(e.code === 'declined' ? 'Not saved. Tap the button again to retry.' : 'Could not save ' + name + ' (' + (e.code || e.message) + '). Please try again.'); }
+      return;
+    }
+    var a = el('a', { href: URL.createObjectURL(new Blob([data])), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
+    status('Downloaded ' + name);
+  }
   function credits() {
     var lines = sel.map(function (id) { var w = wordOf(id); return w && w.img ? w.label + ': ' + D.credits[w.img] : null; }).filter(Boolean);
     return ['Pictures used on these tiles', '', 'Mulberry Symbols (c) Steve Lee, mulberrysymbols.org, CC BY-SA 4.0', 'OpenMoji, openmoji.org, CC BY-SA 4.0',
@@ -108,20 +125,22 @@
   }
   async function busy(btn, fn) {
     btn.disabled = true;
-    try { await fn(); } catch (e) { console.error(e); $('#status').textContent = 'Something went wrong: ' + e.message; }
+    try { await fn(); } catch (e) { console.error(e); $('#status').textContent = $('#dlnote').textContent = 'Something went wrong: ' + e.message; }
     btn.disabled = false;
   }
   $('#dlTiles').onclick = function () { busy(this, async function () {
-    var files = await M.tileFiles(plates, opt(), credits(), function (n, t) { $('#status').textContent = 'Making tile ' + n + ' of ' + t; });
-    download('voice-tiles.zip', await window.Pack.zip(files)); $('#status').textContent = 'Downloaded voice-tiles.zip';
+    var files = await M.tileFiles(plates, opt(), D.svgs, credits(), function (n, t) { $('#status').textContent = $('#dlnote').textContent = 'Making tile ' + n + ' of ' + t; });
+    await download('voice-tiles.zip', await window.Pack.zip(files));
   }); };
   $('#dlFrame').onclick = function () { busy(this, async function () {
     var c = Math.round(num('fcols', 5)), r = Math.round(num('frows', 3));
-    download('voice-frame-' + c + 'x' + r + '.zip', await window.Pack.zip(await M.frameFiles(c, r, opt())));
+    await download('voice-frame-' + c + 'x' + r + '.zip', await window.Pack.zip(await M.frameFiles(c, r, opt())));
   }); };
-  $('#dlTest').onclick = function () { busy(this, async function () { download('voice-fit-test.3mf', await M.fitTest(opt())); }); };
+  $('#dlTest').onclick = function () { busy(this, async function () { await download('voice-fit-test.3mf', await M.fitTest(opt())); }); };
   $('#search').oninput = list; $('#cat').onchange = list;
-  $('#addShown').onclick = function () { if (shown.length > 200 && !confirm('Add ' + shown.length + ' words?')) return; add(shown); };
+  $('#addShown').onclick = function () { var b = this;
+    if (shown.length > 200 && b.textContent.indexOf('Tap again') < 0) { b.textContent = 'Tap again to add ' + shown.length; setTimeout(function () { b.textContent = 'Add all shown'; }, 4000); return; }
+    b.textContent = 'Add all shown'; add(shown); };
   document.querySelectorAll('[data-board]').forEach(function (b) { b.onclick = function () {
     var bd = D.boards[b.dataset.board]; $('#fcols').value = bd.cols; $('#frows').value = bd.rows; finfo(); add(bd.words);
   }; });
@@ -131,6 +150,11 @@
   $('#rim').onchange = changed;
   $('#tile').onchange = function () { this.value = num('tile', 45); finfo(); changed(); };
   ['fcols', 'frows', 'clearance'].forEach(function (id) { $('#' + id).onchange = function () { this.value = num(id, this.defaultValue); finfo(); save(); }; });
+  // phones show one step at a time
+  document.querySelectorAll('nav button').forEach(function (b) { b.onclick = function () {
+    document.body.dataset.tab = b.dataset.tab; window.scrollTo(0, 0);
+    document.querySelectorAll('nav button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+  }; });
   modes(); finfo(); list(); preview();
   window.studioReady = true;
   window.studio = { data: D, opt: opt };
