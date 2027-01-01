@@ -13,17 +13,14 @@
 <link rel="apple-touch-icon" href="../img/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/stickers.css">
 <link rel="stylesheet" href="css/puppet.css">
+<link rel="stylesheet" href="css/shell.css">
 </head>
-<body>
+<body class="shell">
 <div class="app">
   <header class="top">
     <h1>DIBS Puppet Studio</h1>
     <nav class="links" aria-label="Other tools">
-      <a class="btn" href="index.html">Photo mode</a>
-      <a class="btn" href="episode.html">Episodes</a>
-      <a class="btn" href="stickers.html">Stickers</a>
-      <a class="btn" href="memes.html">Memes</a>
-      <button type="button" class="btn" id="helpBtn">Controls</button>
+      <div data-tools><button type="button" id="helpBtn">Controls</button></div>
     </nav>
   </header>
   <div class="layout">
@@ -47,7 +44,7 @@
           <button type="button" class="btn" data-tap="hop">Hop</button>
           <button type="button" class="btn" data-tap="emote">Emote</button>
         </div>
-        <div class="stagebar2">
+        <div class="stagebar2" id="quickbar">
           <div class="grp" role="group" aria-label="Backdrop" id="bdChips"></div>
           <div class="grp" role="group" aria-label="Shape" id="shChips"></div>
         </div>
@@ -138,6 +135,7 @@
 <script src="js/pp-rig.js"></script>
 <script src="js/pp-props.js"></script>
 <script src="js/pp-set.js"></script>
+<script src="js/shell.js"></script>
 <script src="js/pp-setui.js"></script>
 <script src="js/pp-export.js"></script>
 <script src="js/pp-show.js"></script>

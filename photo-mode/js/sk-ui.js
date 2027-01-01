@@ -160,7 +160,7 @@
   var playing = !reduced, t0 = 0, pausedT = 0, lastFrame = -1, pvW = 0, pvH = 0;
   function layoutStage() {
     var wrap = stage.parentNode.parentNode, avail = Math.min(wrap.clientWidth || 360, 560), a = aspect();
-    var maxH = window.innerWidth >= 900 ? window.innerHeight * 0.72 : Math.max(220, window.innerHeight * ((S.mode === 'checkin' && S.ciShape === 'tall') || (S.mode === 'segments' && S.segShape === 'tall') ? 0.56 : 0.40));
+    var maxH = DIBSShell.on() ? Math.max(140, DIBSShell.maxStage(210)) : window.innerWidth >= 900 ? window.innerHeight * 0.72 : Math.max(220, window.innerHeight * ((S.mode === 'checkin' && S.ciShape === 'tall') || (S.mode === 'segments' && S.segShape === 'tall') ? 0.56 : 0.40));
     var w = Math.min(avail - 8, maxH * a), h = w / a;
     stage.style.width = Math.round(w) + 'px'; stage.style.height = Math.round(h) + 'px';
     var dpr = Math.min(2, window.devicePixelRatio || 1), cw = Math.round(w * dpr), ch = Math.round(h * dpr);
@@ -538,7 +538,7 @@
     S.panel = b.getAttribute('data-panel'); persist(); renderTabs(); renderPanel();
   });
   $('playBtn').addEventListener('click', function () { setPlaying(!playing); });
-  window.addEventListener('resize', layoutStage);
+  DIBSShell.onLayout(layoutStage);
   if (window.ResizeObserver) new ResizeObserver(layoutStage).observe($('stage').parentNode.parentNode);
 
   /* ---------- saving a file ----------

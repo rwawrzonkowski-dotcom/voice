@@ -177,6 +177,17 @@
     el.grid.addEventListener('click', function (e) { var b = e.target.closest('.mthumb'); if (b) pick(+b.getAttribute('data-i')); });
     el.save.addEventListener('click', saveOne); el.zip.addEventListener('click', saveAll); $('resetBtn').addEventListener('click', reset);
     buildGrid(); pick(0);
+    var right = document.querySelector('.right');
+    $('panelTabs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-v]'); if (!b) return;
+      Array.prototype.forEach.call(this.children, function (c) { c.setAttribute('aria-selected', String(c === b)); });
+      right.setAttribute('data-v', b.getAttribute('data-v')); right.scrollTop = 0;
+    });
+    var layout = function () {
+      var st = $('stage'), wide = DIBSShell.on() ? Math.min(document.querySelector('.left').clientWidth - 8, Math.max(150, DIBSShell.maxStage(230))) : 0;
+      st.style.width = st.style.height = wide ? wide + 'px' : '';
+    };
+    DIBSShell.onLayout(layout); layout();
     window.MMready = true;
   }
   init();

@@ -12,17 +12,13 @@
 <link rel="icon" href="../img/icons/icon-192.png">
 <link rel="apple-touch-icon" href="../img/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/photo.css">
+<link rel="stylesheet" href="css/shell.css">
 </head>
 <body>
 <div id="app">
   <main id="stage" aria-label="Photo preview">
     <p id="frameInfo" class="frameinfo"></p>
-    <nav class="toplinks" aria-label="Other tools">
-      <a class="movielink" href="puppet.html">Puppet Studio</a>
-      <a class="movielink" href="episode.html">Episodes</a>
-      <a class="movielink" href="stickers.html">Stickers</a>
-      <a class="movielink" href="memes.html">Memes</a>
-    </nav>
+    <nav class="toplinks" aria-label="Other tools" data-tools></nav>
     <div id="frameBox">
       <canvas id="gl" aria-label="3D scene"></canvas>
       <canvas id="ov" tabindex="0" aria-label="Scene view. Drag to move the camera. Arrow keys move the selected item."></canvas>
@@ -134,6 +130,7 @@
 <script src="js/dof.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/stickers.js"></script>
+<script src="js/shell.js"></script>
 <script src="js/app.js"></script>
 <script src="js/edit.js"></script>
 <script src="js/ui.js"></script>
