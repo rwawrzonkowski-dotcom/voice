@@ -8,6 +8,7 @@ A set of small pages that make pictures, stickers, memes and videos from Dibs, W
 |---|---|---|
 | `index.html` Photo mode | Pose the characters in a 3D paper diorama and take a picture for a post. | [photo-mode.md](guides/photo-mode.md) |
 | `puppet.html` Puppet Studio | Play the puppets live with a controller or keyboard, record a take with your voice, save an MP4 or PNG pictures. | [puppet-studio.md](guides/puppet-studio.md) |
+| `dance.html` Daily Dance | A short dance video with a word of the day, ready to post on TikTok. | [daily-dance.md](guides/daily-dance.md) |
 | `episode.html` Episodes | Make a whole video, 2 to 15 minutes: scenes, shots, a typed script or live takes, voices, music, and a trip to and from Procreate Pocket. | [episodes.md](guides/episodes.md) |
 | `stickers.html` Stickers | Transparent stickers, reaction GIFs, "Say it on the app" clips and a morning check-in. | [stickers.md](guides/stickers.md) |
 | `memes.html` Memes | 26 meme pictures with blank paper for your words. | [memes.md](guides/memes.md) |

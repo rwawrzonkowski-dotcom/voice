@@ -1,0 +1,60 @@
+/* DIBS Daily Dance: on top of stickers.css. Same cut-paper look: ink outlines, hard offset shadows, flat color, pressed-in tiles. */
+.app{max-width:1100px}
+.stagewrap{position:static;padding-bottom:4px}
+.stage{width:360px;max-width:100%;aspect-ratio:9/16;background:var(--tray)}
+.stagebar{flex-wrap:nowrap}
+#playBtn{min-width:82px}
+.panel h2{margin:2px 0 8px}
+.panel h3{margin:16px 0 8px}
+.panel>h2:first-child{margin-top:2px}
+
+.today{display:flex;align-items:center;gap:12px;padding:10px;border:2px solid var(--ink);border-radius:12px;box-shadow:3px 3px 0 var(--ink)}
+.today img,.today .nopic{width:72px;height:72px;flex:none;object-fit:contain;background:var(--paper);border:2px solid var(--ink);border-radius:10px}
+.today b{display:block;font:700 30px Lexend,system-ui,sans-serif;line-height:1.1;overflow-wrap:anywhere}
+.today span{font-size:14px}
+.today>div{min-width:0}
+
+.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:10px;padding:2px 4px 4px 0}
+.chip.word{flex-direction:column;gap:2px;min-height:86px;min-width:0;padding:6px 2px;font-size:13px;line-height:1.15}
+.chip.word img{width:40px;height:40px;object-fit:contain}
+.chip.word[aria-pressed="true"]{background:var(--wc);outline:3px solid var(--ink);outline-offset:-7px}
+.chip.word small{font:700 11px Lexend,system-ui,sans-serif;padding:0 6px;border-radius:5px;background:var(--ink);color:#fff}
+
+.tempo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tempo .field{width:92px;flex:none;text-align:center}
+.tempo .chip{min-width:48px}
+
+.steps{list-style:none;margin:0;padding:0 4px 4px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:560px){.steps{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.steps .chip{width:100%;flex-direction:column;gap:0;min-height:56px;padding:4px 6px;line-height:1.2}
+.steps .chip span{font:400 12px Lexend,system-ui,sans-serif}
+.steps .chip.sig{background:var(--category)}
+.steps .chip[aria-pressed="true"]{background:var(--people)}
+.swap{margin-top:10px;padding:10px;background:var(--tray);border:2px solid var(--ink);border-radius:12px}
+.swap .row{margin:0}
+.swap h3{margin:0 0 8px}
+
+.who{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px;padding:0 4px 4px 0}
+.who .chip{flex-direction:column;gap:2px;min-height:82px;min-width:0;padding:4px 2px;font-size:12px}
+.who img{width:48px;height:48px}
+.walls{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;padding:0 4px 4px 0}
+.walls .chip{flex-direction:column;gap:4px;min-height:44px;min-width:0;padding:5px 3px;font-size:11px;line-height:1.2}
+.walls img{width:48px;height:85px;border:2px solid var(--ink);border-radius:6px}
+.walls+.row{margin-top:10px}
+
+ol.post{padding-left:22px;margin:0 0 10px}
+ol.post li{margin-bottom:6px}
+#caption{min-height:148px;font-size:15px}
+textarea.field{resize:vertical;font-family:inherit}
+select.field{background:var(--paper)}
+.usedlist{list-style:none;margin:0 0 10px;padding:0}
+.usedlist li{display:flex;justify-content:space-between;gap:10px;padding:5px 2px;border-bottom:1px solid var(--edge)}
+
+@media (min-width:900px) and (min-height:521px){
+  .layout{grid-template-columns:minmax(0,1fr) minmax(0,560px)}
+}
+@media screen and (max-width:899px), screen and (max-height:520px){
+  body.shell.dance .stagebar{justify-content:center}
+  body.shell.dance .stagebar .btn{padding:0 12px;min-height:44px;font-size:14px}
+}
+@media screen and (min-width:900px) and (min-height:521px){ .ptabs .chip[aria-selected="true"]{transform:translate(3px,3px);box-shadow:none;border-width:3px;background:var(--people)} }

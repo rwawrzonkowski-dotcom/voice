@@ -2,6 +2,12 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2027-01-01: DIBS Daily Dance
+
+- New tool `photo-mode/dance.html`: a dance video with Dibs and a word of the day, 1080 x 1920, for TikTok. Each word has its own move, and the word card shows on the wall behind the dancers with "Now you try it!" at the end.
+- Pick a board word or type any word (with your own picture), change any of the eight steps, the tempo, the dancers and the backdrop, then Save video. The video has no music: add a sound in TikTok. The caption is written for you and used words are marked.
+- Twelve new word moves in `js/pp-dance.js` (a separate list, so the Puppet Studio dance buttons are the same). New files `js/dd-build.js`, `js/dd-draw.js`, `js/dd-ui.js`, `css/dance.css`, test `tools/test-dance.js`. Cache bumped to v31.
+
 ## 2026-12-31: DIBS tools, the character stays on screen on phones
 
 - Stickers, Puppet Studio, Episodes and Memes: on a phone the preview now stays put and only the controls scroll.
