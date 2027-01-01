@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DIBS Daily Dance</title>
+<meta name="description" content="A short dance video with Dibs and a word of the day, ready to post. Works offline.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fbf6ea">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<link rel="manifest" href="dance.webmanifest">
+<link rel="icon" href="../img/icons/icon-192.png">
+<link rel="apple-touch-icon" href="../img/icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/stickers.css">
+<link rel="stylesheet" href="css/dance.css">
+<link rel="stylesheet" href="css/shell.css">
+</head>
+<body class="shell dance">
+<div class="app">
+  <header class="top">
+    <h1>DIBS Daily Dance</h1>
+    <nav class="links" aria-label="Other tools">
+      <div data-tools></div>
+    </nav>
+  </header>
+  <div class="layout">
+    <section class="left" aria-label="Preview">
+      <div class="stagewrap">
+        <div id="stage" class="stage"><canvas id="pv" width="540" height="960" role="img" aria-label="Dance preview"></canvas></div>
+        <div class="stagebar">
+          <button type="button" class="btn" id="playBtn">Play</button>
+          <button type="button" class="btn" id="shuffleBtn">Shuffle</button>
+          <button type="button" class="btn primary" id="saveBtn">Save video</button>
+        </div>
+        <p id="msg" class="msg" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+    <section class="right">
+      <div id="panelTabs" class="ptabs" role="tablist" aria-label="Settings" data-n="4">
+        <button type="button" class="chip" role="tab" id="tab-word" data-tab="word" aria-controls="panel" aria-selected="true">Word</button>
+        <button type="button" class="chip" role="tab" id="tab-dance" data-tab="dance" aria-controls="panel" aria-selected="false">Dance</button>
+        <button type="button" class="chip" role="tab" id="tab-look" data-tab="look" aria-controls="panel" aria-selected="false">Look</button>
+        <button type="button" class="chip" role="tab" id="tab-post" data-tab="post" aria-controls="panel" aria-selected="false">Post</button>
+      </div>
+      <div id="panel" class="panel" role="tabpanel" aria-labelledby="tab-word"></div>
+    </section>
+  </div>
+</div>
+
+<div id="progressModal" class="modal" hidden>
+  <div class="dlg small" role="dialog" aria-modal="true" aria-labelledby="prTitle">
+    <h2 id="prTitle">Making your video</h2>
+    <progress id="prBar" max="100" value="0" aria-labelledby="prTitle"></progress>
+    <p id="prText" class="help">1080 by 1920, 30 frames a second. Keep this page open.</p>
+    <div class="dlgbtns"><button type="button" class="btn" id="prCancel">Cancel</button></div>
+  </div>
+</div>
+
+<div id="resultModal" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+    <h2 id="resTitle">Your video</h2>
+    <div class="resimg" id="resBox"></div>
+    <p id="resInfo" class="help"></p>
+    <p id="resMsg" class="help" role="status" aria-live="polite"></p>
+    <div class="dlgbtns">
+      <a id="resDownload" class="btn primary" download="dibs-dance.mp4" href="#">Save</a>
+      <button type="button" id="resShare" class="btn" hidden>Save to Photos or share</button>
+      <button type="button" id="resCopy" class="btn">Copy caption</button>
+      <button type="button" id="resClose" class="btn">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="clearModal" class="modal" hidden>
+  <div class="dlg small" role="dialog" aria-modal="true" aria-labelledby="clTitle" aria-describedby="clText">
+    <h2 id="clTitle">Clear the list of used words?</h2>
+    <p id="clText" class="help">Every word will count as new again. Your videos are not touched.</p>
+    <div class="dlgbtns"><button type="button" class="btn" id="clNo">Keep the list</button><button type="button" class="btn" id="clYes">Clear list</button></div>
+  </div>
+</div>
+
+<input type="file" id="picFile" accept="image/*" hidden>
+<noscript><p style="padding:24px">DIBS Daily Dance needs JavaScript.</p></noscript>
+<script src="vendor/three.min.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/craft.js"></script>
+<script src="js/puppets.js"></script>
+<script src="../js/board-data.js"></script>
+<script src="js/sk-render.js"></script>
+<script src="js/pp-mouth.js"></script>
+<script src="js/sk-backdrops.js"></script>
+<script src="js/pp-chicago.js"></script>
+<script src="js/sk-anim.js"></script>
+<script src="js/sk-mp4.js"></script>
+<script src="js/pp-rig.js"></script>
+<script src="js/pp-props.js"></script>
+<script src="js/pp-set.js"></script>
+<script src="js/pp-dance.js"></script>
+<script src="js/dd-build.js"></script>
+<script src="js/dd-draw.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/dd-ui.js"></script>
+</body>
+</html>

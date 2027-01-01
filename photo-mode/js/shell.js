@@ -1,8 +1,8 @@
-/* DIBS tools shell: the Tools menu, the gliding tab tile and the phone layout helpers shared by all five tools.
+/* DIBS tools shell: the Tools menu, the gliding tab tile and the phone layout helpers shared by all six tools.
    A new tool adds one line to TOOLS. Plain ES5, nothing is fetched. */
 (function () {
   'use strict';
-  var TOOLS = [['index.html', 'Photo mode'], ['puppet.html', 'Puppet Studio'], ['episode.html', 'Episodes'], ['stickers.html', 'Stickers'], ['memes.html', 'Memes']];
+  var TOOLS = [['index.html', 'Photo mode'], ['puppet.html', 'Puppet Studio'], ['dance.html', 'Daily Dance'], ['episode.html', 'Episodes'], ['stickers.html', 'Stickers'], ['memes.html', 'Memes']];
   /* the same words as in css/shell.css */
   var QUERY = 'screen and (max-width:899px), screen and (max-height:520px)';
   var mq = window.matchMedia(QUERY);

@@ -236,7 +236,7 @@
     } else oy = VH * 0.86 - H * 0.9;
     return { x: Math.round(Math.max(0, Math.min(VW - W, ox))), y: Math.round(Math.max(0, Math.min(VH - H, oy))) };
   };
-  /* f = { t, slots: [{ kind, color, ps }] }. o = { set, bg, solid, props: false to leave the props out, placed: an array that receives where each prop was drawn, framing: 'wide' | 'medium' | 'close' }.
+  /* f = { t, slots: [{ kind, color, ps }] }. o = { set, bg, solid, props: false to leave the props out, placed: an array that receives where each prop was drawn, framing: 'wide' | 'medium' | 'close', afterWall(ctx, W, H): draws on the wall, behind the props and puppets (wide framing only) }.
      Without o.set, backdrop (a wall id) is the whole set. */
   PP.drawFrame = function (ctx, W, H, f, backdrop, o) {
     o = o || {};
@@ -245,6 +245,7 @@
     ctx.clearRect(0, 0, W, H);
     var fr = PP.FRAMINGS[o.framing], z = fr && !o.placed ? fr.z : 1, VW = Math.round(W * z), VH = Math.round(H * z), cr = z > 1 ? PP.cropFor(o.framing, W, H, VW, VH, f) : { x: 0, y: 0 };
     var bg = PP.bgCanvas(set, VW, VH, o); if (bg) { if (z > 1) ctx.drawImage(bg, cr.x, cr.y, W, H, 0, 0, W, H); else ctx.drawImage(bg, 0, 0); }
+    if (o.afterWall && z <= 1) o.afterWall(ctx, W, H);
     var back = [], mid = [], front = [];
     if (o.props !== false) (set.props || []).forEach(function (pr) {
       var g = PP.propGeom(VW, VH, pr, set); if (!g) return;
