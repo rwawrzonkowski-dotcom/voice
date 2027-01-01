@@ -8,7 +8,7 @@
   function fmtEta(sec) { sec = Math.max(0, Math.round(sec)); return sec >= 90 ? Math.round(sec / 60) + ' minutes' : sec + ' seconds'; }
   function setBar(p, text) { var b = UI.$('exBar'), t = UI.$('exText'); if (b) b.value = Math.round(p * 100); if (t) t.textContent = text; }
   function lock(on) {
-    ['panelTabs'].forEach(function (id) { var e = UI.$(id); if (on) e.setAttribute('inert', ''); else e.removeAttribute('inert'); });
+    [UI.$('panelTabs'), document.querySelector('.tlwrap'), UI.$('bUndo').parentNode].forEach(function (e) { if (on) e.setAttribute('inert', ''); else e.removeAttribute('inert'); });
     var l = document.querySelector('.left'); if (on) l.setAttribute('inert', ''); else l.removeAttribute('inert');
     S.exporting = on;
   }

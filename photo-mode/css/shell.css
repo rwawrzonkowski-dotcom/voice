@@ -1,0 +1,84 @@
+/* DIBS tools shell, loaded last: the Tools menu, the gliding tab tile, and on phones a layout where the preview stays put and only the controls scroll.
+   The screen query is the same as in js/shell.js. */
+[data-tools]{position:relative;flex:none}
+.toolsbtn{min-height:44px;padding:0 14px;font:700 14px Lexend,system-ui,sans-serif;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:10px;box-shadow:3px 3px 0 var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.toolsbtn[aria-expanded="true"]{transform:translate(3px,3px);box-shadow:none;background:var(--people)}
+.toolsmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:200px;display:flex;flex-direction:column;gap:4px;padding:8px;background:var(--paper);border:3px solid var(--ink);border-radius:14px;box-shadow:4px 4px 0 var(--ink);transform-origin:top right;animation:toolsIn .16s ease-out}
+.toolsmenu[hidden]{display:none}
+.toolsmenu a,.toolsmenu button{display:flex;align-items:center;min-height:44px;padding:0 12px;font:700 14px Lexend,system-ui,sans-serif;color:var(--ink);text-align:left;text-decoration:none;background:transparent;border:0;border-radius:9px;cursor:pointer}
+.toolsmenu a[aria-current="page"]{background:var(--people)}
+.toolsmenu button{border-top:2px solid var(--edge);border-radius:0}
+@keyframes toolsIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.phoneonly{display:none}
+
+@media screen and (max-width:899px), screen and (max-height:520px){
+  .phoneonly{display:block}
+  body.shell{overflow:hidden}
+  body.shell .app{display:flex;flex-direction:column;height:100vh;height:100dvh;padding:0 12px}
+  body.shell .top{flex:none;flex-wrap:nowrap;padding:6px 0 2px}
+  body.shell .top h1{font-size:18px;min-width:0}
+  body.shell .links{flex-wrap:nowrap;align-items:center}
+  body.shell .layout{flex:1;min-height:0;display:flex;flex-direction:column;gap:0}
+  body.shell .left{position:static;flex:none;min-width:0;max-height:none;overflow:visible;padding:0}
+  body.shell .stagewrap,body.shell .stagebox{position:static;padding:4px 0}
+  body.shell .stagebar,body.shell .transport{margin-top:8px}
+  body.shell .right{flex:1;min-height:0;min-width:0;display:flex;flex-direction:column}
+  body.shell .modes{flex:none;margin:2px 4px 6px 0}
+  body.shell .ptabs.glide{position:relative;display:flex;flex:none;gap:0;overflow-x:auto;overflow-y:hidden;margin:2px 0 8px;padding:0;background:var(--tray);border:2px solid var(--ink);border-radius:12px;scrollbar-width:none}
+  body.shell .ptabs.glide::-webkit-scrollbar{display:none}
+  body.shell .ptabs.glide .chip{position:relative;z-index:1;flex:1 0 auto;min-height:44px;padding:0 10px;background:transparent;border:0;border-radius:9px;box-shadow:none;transform:none}
+  body.shell .panel{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;border-radius:12px 12px 0 0;border-bottom:0;box-shadow:none;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  body.shell .msg{min-height:0;margin:4px 0}
+  body.shell .msg:empty{display:none}
+  body.shell #pvHelp{display:none}
+  .ptabs.glide::before{content:"";position:absolute;left:0;top:0;width:var(--gw,0);height:var(--gh,0);transform:translate(var(--gx,0),var(--gy,0));background:var(--people);border-radius:9px;box-shadow:inset 0 0 0 2px var(--ink);transition:transform .22s ease,width .22s ease}
+
+  @media (max-width:380px){
+    body.shell .modes{gap:6px;margin-right:2px}
+    body.shell .modes .chip{font-size:11px;padding:0 1px;letter-spacing:-.2px}
+    body.shell #touch .btn{min-width:0;padding:0 8px;font-size:12px}
+    body.shell #touch{gap:6px}
+  }
+
+  /* Puppet Studio: one row each under the stage, backdrop and shape live in the Set tab */
+  body.shell #quickbar{display:none}
+  body.shell #setbar,body.shell #touch{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto;scrollbar-width:none;padding:2px 4px 6px;margin-top:6px}
+  body.shell #setbar .grp{flex-wrap:nowrap;flex:none}
+  body.shell #setbar .help{display:none}
+  body.shell #touch .btn{flex:none;min-width:64px;padding:0 10px;font-size:13px}
+  body.shell .dmap{display:none}
+  body.shell .dhint{margin-top:4px}
+
+  /* Episodes: the timeline is a tab, undo and redo sit by Play */
+  body.shell .transport{gap:6px}
+  body.shell .transport .play{min-width:76px}
+  body.shell .scrub{flex:1 1 80px;min-width:60px}
+  body.shell .tm{flex:1 1 90px;text-align:left;min-width:0}
+  body.shell .lennote{margin:0}
+  body.shell .lennote:not(.warn):not(.bad){display:none}
+  body.shell .right .tlwrap{display:none}
+  body.shell.tl-tab .right .tlwrap{display:block;flex:1;min-height:0;overflow:auto;margin-top:0}
+  body.shell.tl-tab .panel{display:none}
+
+  /* Memes: the whole lower part scrolls, Pick and Change stay on top */
+  body.shell.memes .right{overflow-y:auto;overscroll-behavior:contain;padding:0 4px calc(14px + env(safe-area-inset-bottom)) 0}
+  body.shell.memes .ptabs.glide{position:sticky;top:0;z-index:5;overflow:hidden}
+  body.shell.memes .panel{flex:none;overflow:visible;border-bottom:2px solid var(--ink);border-radius:12px}
+  body.shell.memes .right[data-v="pick"] .panel{display:none}
+  body.shell.memes .right[data-v="change"] .mgrid{display:none}
+  body.shell.memes .pickh{display:none}
+  body.shell.memes .stagebar{flex-wrap:nowrap;justify-content:center}
+  body.shell.memes .stagebar .btn{padding:0 12px;font-size:14px;min-height:44px}
+}
+body.memes .ptabs.phoneonly{display:none}
+@media screen and (max-width:899px), screen and (max-height:520px){ body.shell.memes .ptabs.phoneonly{display:flex} }
+@media screen and (max-height:520px) and (orientation:landscape) and (min-width:640px){
+  body.shell .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:12px}
+  body.shell .left{overflow-y:auto;overflow-x:hidden}
+  body.shell .right{min-height:0;height:100%}
+}
+@media screen and (min-width:900px) and (min-height:521px){
+  body.shell .stagewrap,body.shell .stagebox{position:static}
+  body.shell .left{position:sticky;top:8px;align-self:start;max-height:calc(100vh - 72px);overflow:auto;padding:0 6px 6px 0}
+}
+@media (prefers-reduced-motion:reduce){.toolsmenu{animation:none}.ptabs.glide::before,#tabs.glide::before{transition:none!important}}

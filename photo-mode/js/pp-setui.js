@@ -163,6 +163,7 @@
       h += '</div>';
     }
     h += '</div>';
+    h += '<div class="exgrp phoneonly"><h3>Shape</h3><div class="row">' + ['9:16', '16:9'].map(function (a) { return '<button type="button" class="chip" data-a="asp:' + a + '" aria-pressed="' + (H.aspect() === a) + '">' + a + '</button>'; }).join('') + '</div></div>';
     h += '<div class="exgrp"><h3>Wall</h3><div class="row wallgrid">';
     PP.WALLS.forEach(function (w) {
       if (w.hide) return;
@@ -201,6 +202,7 @@
     var a = b.getAttribute('data-a'), s = set(), p = a.split(':'), k = p[0], rest = a.slice(k.length + 1);
     if (k === 'grp') { grp = rest; keepName(); return H.renderPanel(); }
     if (k === 'add') return addProp(rest);
+    if (k === 'asp') { keepName(); return H.setAspect(rest); }
     if (k === 'greenriver') { keepName(); snap(); s.wall = s.wall === 'chi-river-green' ? 'chi-river' : 'chi-river-green'; PP.invalidateBg(); changed(); return refresh(); }
     if (k === 'wall') { if (rest === 'pic' && !s.wallPic) return $('picWall').click(); keepName(); snap(); s.wall = rest; PP.invalidateBg(); changed(); return refresh(); }
     if (k === 'floor') { keepName(); snap(); s.floor = rest; PP.invalidateBg(); changed(); return refresh(); }

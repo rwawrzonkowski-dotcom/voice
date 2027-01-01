@@ -58,7 +58,7 @@
     var wrap = stage.parentNode, r = aspectRatio(), availW = wrap.clientWidth || 360, vh = window.innerHeight, small = window.innerWidth < 900;
     var landscapePhone = vh < 520 && window.innerWidth > vh;
     var maxH = landscapePhone ? vh - 120 : (small ? Math.min(vh * 0.62, 700) : vh - 270);
-    maxH = Math.max(220, maxH);
+    maxH = DIBSShell.on() ? Math.max(150, DIBSShell.maxStage(175)) : Math.max(220, maxH);
     var w = Math.min(availW, maxH * r), h = w / r;
     stage.style.width = Math.round(w) + 'px'; stage.style.height = Math.round(h) + 'px';
     sizeCanvas();
@@ -71,7 +71,7 @@
     if (pv.width !== w || pv.height !== h) { pv.width = w; pv.height = h; }
     perf.w = w; perf.h = h;
   }
-  window.addEventListener('resize', layoutStage);
+  DIBSShell.onLayout(layoutStage);
   if (window.ResizeObserver) new ResizeObserver(function () { sizeCanvas(); }).observe(stage);
 
   /* ---------- the microphone ---------- */
@@ -382,6 +382,7 @@
     }
     b.innerHTML = h;
     var q = function (id) { return $(id); };
+    updateTouch();
     if (q('recBtn')) q('recBtn').onclick = toggleRecord;
     if (q('micBtn')) q('micBtn').onclick = function () {
       S.mic = !S.mic; persist();
@@ -415,7 +416,7 @@
   /* on-screen buttons for a phone without a controller */
   function updateTouch() {
     var coarse = false; try { coarse = window.matchMedia('(pointer: coarse)').matches; } catch (e) {}
-    $('touch').hidden = !(padCount === 0 && coarse && mode !== 'review');
+    $('touch').hidden = !(padCount === 0 && coarse && mode !== 'review' && !(DIBSShell.on() && S.panel === 'set' && mode === 'live'));
     var want = dOn() ? 'dance' : 'plain';
     if ($('touch').getAttribute('data-kind') !== want) {
       $('touch').setAttribute('data-kind', want);
@@ -456,7 +457,7 @@
   function renderTabs() {
     $('panelTabs').innerHTML = TABS.map(function (t) { return '<button type="button" class="chip" role="tab" data-panel="' + t[0] + '" aria-pressed="' + (S.panel === t[0]) + '" aria-selected="' + (S.panel === t[0]) + '">' + t[1] + '</button>'; }).join('');
   }
-  $('panelTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.panel = b.getAttribute('data-panel'); persist(); PP.setui.reset(); renderTabs(); renderPanel(); PP.setui.renderBar(); });
+  $('panelTabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.panel = b.getAttribute('data-panel'); persist(); PP.setui.reset(); renderTabs(); renderPanel(); PP.setui.renderBar(); updateTouch(); });
 
   function thumbOf(kind, color) {
     var key = kind + ':' + color; if (thumbs[key]) return thumbs[key];
@@ -767,7 +768,7 @@
     clearTimeout(saveT);
     saveT = setTimeout(function () { if (curSet() === wset) { PP.sets.put(wset, PP.sets.WORK).then(null, function (e) { toast(e.message, 5000); }); } }, 700);
   }
-  PP.setui.init({ pv: pv, getSet: curSet, panel: function () { return S.panel; }, mode: function () { return mode; }, toast: toast, say: say, renderPanel: renderPanel, changed: function () { setChanged(); } });
+  PP.setui.init({ pv: pv, getSet: curSet, panel: function () { return S.panel; }, mode: function () { return mode; }, toast: toast, say: say, renderPanel: renderPanel, changed: function () { setChanged(); }, aspect: function () { return mode === 'review' && take ? take.aspect : S.aspect; }, setAspect: function (a) { setAspect(a); renderPanel(); } });
   PP.onPropLoaded = function () { };
   DU.init({
     S: S, mode: function () { return mode; }, take: function () { return take; }, panel: function () { return S.panel; }, persist: persist, toast: toast, say: say, renderPanel: renderPanel,

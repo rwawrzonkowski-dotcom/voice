@@ -13,16 +13,14 @@
 <link rel="apple-touch-icon" href="../img/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="css/stickers.css">
 <link rel="stylesheet" href="css/memes.css">
+<link rel="stylesheet" href="css/shell.css">
 </head>
-<body>
+<body class="shell memes">
 <div class="app">
   <header class="top">
     <h1>DIBS Memes</h1>
     <nav class="links" aria-label="Other tools">
-      <a class="btn" href="index.html">Photo mode</a>
-      <a class="btn" href="puppet.html">Puppet Studio</a>
-      <a class="btn" href="episode.html">Episodes</a>
-      <a class="btn" href="stickers.html">Stickers</a>
+      <div data-tools></div>
     </nav>
   </header>
   <div class="layout">
@@ -37,7 +35,8 @@
         <p id="msg" class="msg" role="status" aria-live="polite"></p>
       </div>
     </section>
-    <section class="right">
+    <section class="right" data-v="pick">
+      <div id="panelTabs" class="ptabs phoneonly" role="tablist" aria-label="Pick or change"><button type="button" class="chip" role="tab" data-v="pick" aria-selected="true">Pick a meme</button><button type="button" class="chip" role="tab" data-v="change" aria-selected="false">Change it</button></div>
       <div id="panel" class="panel" role="region" aria-label="Tweaks"></div>
       <h2 class="pickh">Pick a meme</h2>
       <div id="grid" class="mgrid" role="listbox" aria-label="Meme templates"></div>
@@ -62,6 +61,7 @@
 <script src="js/pp-set.js"></script>
 <script src="js/mm-art.js"></script>
 <script src="js/mm-templates.js"></script>
+<script src="js/shell.js"></script>
 <script src="js/mm-ui.js"></script>
 </body>
 </html>

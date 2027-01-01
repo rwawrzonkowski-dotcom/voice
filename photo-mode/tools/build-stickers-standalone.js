@@ -18,6 +18,8 @@ var css = read('css/stickers.css').replace(/url\("\.\.\/\.\.\/fonts\/([^"]+)"\)/
 });
 html = html.replace(/<link rel="stylesheet" href="css\/stickers\.css">/, function () { return '<style>\n' + css + '\n</style>'; });
 
+html = html.replace(/<link rel="stylesheet" href="css\/shell\.css">/, function () { return '<style>\n' + read('css/shell.css') + '\n</style>'; });
+
 // the manifest needs a web address, the icon becomes data
 html = html.replace(/<link rel="manifest"[^>]*>\n?/, '');
 html = html.replace(/<link rel="apple-touch-icon"[^>]*>\n?/, '');
@@ -25,6 +27,8 @@ html = html.replace(/<link rel="icon" href="[^"]*">/, '<link rel="icon" href="da
 
 // links to the other pages do not exist in a single file
 html = html.replace(/\s*<a class="btn" href="(index|movie|puppet|episode|memes)\.html">[^<]*<\/a>/g, '');
+
+html = html.replace(/\s*<div data-tools><\/div>/, '');
 
 // scripts, inline
 html = html.replace(/<script src="([^"]+)"><\/script>/g, function (m, src) {

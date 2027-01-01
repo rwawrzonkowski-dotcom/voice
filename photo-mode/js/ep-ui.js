@@ -31,7 +31,7 @@
     var tall = S.ep && S.ep.aspect === '9:16', st = $('stage'), left = document.querySelector('.left'), avail = Math.max(160, left.clientWidth - 8);
     PW = tall ? 540 : 960; PH = tall ? 960 : 540;
     if (cv.width !== PW || cv.height !== PH) { cv.width = PW; cv.height = PH; }
-    var maxH = Math.max(220, window.innerHeight * (window.innerWidth >= 900 ? 0.52 : 0.42)), w = Math.min(avail, maxH * PW / PH), h = w * PH / PW;
+    var maxH = DIBSShell.on() ? Math.max(150, DIBSShell.maxStage(200)) : Math.max(220, window.innerHeight * (window.innerWidth >= 900 ? 0.52 : 0.42)), w = Math.min(avail, maxH * PW / PH), h = w * PH / PW;
     st.style.width = Math.round(w) + 'px'; st.style.height = Math.round(h) + 'px';
     UI.placeFx();
   }
@@ -134,9 +134,12 @@
   UI.setTab = function (name) {
     if (EP.live.active() && name !== 'shot') EP.live.stop();
     S.tab = name; renderTabs(); UI.refreshPanel(true); UI.placeFx();
+    document.body.classList.toggle('tl-tab', name === 'timeline');
+    if (name === 'timeline') EP.timeline.render();
   };
   function renderTabs() {
-    $('panelTabs').innerHTML = TABS.map(function (t) { return '<button type="button" class="chip" role="tab" data-tab="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('');
+    var list = TABS.slice(); if (DIBSShell.on()) list.splice(2, 0, ['timeline', 'Timeline']);
+    $('panelTabs').innerHTML = list.map(function (t) { return '<button type="button" class="chip" role="tab" data-tab="' + t[0] + '" aria-pressed="' + (S.tab === t[0]) + '">' + t[1] + '</button>'; }).join('');
   }
   UI.refreshPanel = function (force) {
     var p = $('panel'), ae = document.activeElement;
@@ -161,6 +164,19 @@
       var pn = UI.panels[S.tab]; if (pn && pn.input) pn.input(el.getAttribute('data-i'), el, e);
     });
     $('panelTabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (b) UI.setTab(b.getAttribute('data-tab')); });
+  }
+
+  /* on a phone the timeline is its own tab and Undo and Redo move up beside Play */
+  var placed = false;
+  function place() {
+    var phone = DIBSShell.on(); if (phone === placed) return; placed = phone;
+    var tl = document.querySelector('.tlwrap'), undo = $('bUndo').parentNode;
+    if (phone) { document.querySelector('.right').appendChild(tl); $('transport').appendChild(undo); }
+    else {
+      var left = document.querySelector('.left'); left.insertBefore(tl, $('msg')); tl.querySelector('.tlbar').appendChild(undo);
+      if (S.tab === 'timeline') UI.setTab('episode'); else renderTabs();
+    }
+    if (phone) renderTabs();
   }
 
   /* ---------- keys ---------- */
@@ -207,9 +223,9 @@
     sc.addEventListener('change', function () { delete sc.dataset.drag; });
     $('bUndo').addEventListener('click', UI.undo); $('bRedo').addEventListener('click', UI.redo);
     $('zIn').addEventListener('click', function () { EP.timeline.zoom(1.6); }); $('zOut').addEventListener('click', function () { EP.timeline.zoom(1 / 1.6); }); $('zFit').addEventListener('click', function () { EP.timeline.zoom(0); });
-    window.addEventListener('resize', function () { sizeStage(); EP.timeline.render(); UI.redraw(); });
+    DIBSShell.onLayout(function () { place(); sizeStage(); EP.timeline.render(); UI.redraw(); });
     window.addEventListener('beforeunload', function (e) { if (S.changed) { e.preventDefault(); e.returnValue = ''; } });
-    bindPanel(); bindKeys(); bindFx(); renderTabs();
+    bindPanel(); bindKeys(); bindFx(); place(); renderTabs();
     EP.timeline.init($('tl'));
     setInterval(function () { if (S.changed && S.ep && !S.playing && !EP.live.active() && EP.shotList().length) EP.save().then(function () { UI.say('Saved in this browser (automatic).'); }, function () {}); }, 30000);
   };

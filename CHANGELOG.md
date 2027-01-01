@@ -2,6 +2,13 @@
 
 Newest first. Add a line here every time the site changes.
 
+## 2026-12-31: DIBS tools, the character stays on screen on phones
+
+- Stickers, Puppet Studio, Episodes and Memes: on a phone the preview now stays put and only the controls scroll.
+- One Tools menu in all five tools replaces the row of links. The tab row is one strip with a yellow tile that glides to the tab you tap (no motion with reduced motion).
+- Puppet Studio on a phone: Record, Mouth, Blink, Hop and Emote sit under the puppet; the wall and shape choices are in the Set tab. Episodes on a phone: the timeline is its own tab, Undo and Redo sit by Play. Memes on a phone: Pick a meme and Change it.
+- New shared files `photo-mode/css/shell.css` and `photo-mode/js/shell.js` (a new tool adds one line to the list there). Cache bumped to v30.
+
 ## 2026-12-29: Today's sheet links to the website
 
 - The bottom of the printed sheet now says Visit the V.O.I.C.E. website, with the address (a link in saved PDFs) and a QR code (`img/qr-site.svg`). If the site's address changes, make a new QR code and update `js/daily-sheet.js`.
